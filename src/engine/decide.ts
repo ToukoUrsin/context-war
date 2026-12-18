@@ -39,6 +39,8 @@ function dateValue(d: Doc): number | null {
   const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
   const t = s.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\.?,?\s+(20\d\d)\b/i) || s.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(20\d\d)\b/i);
   if (t) { if (/^\d/.test(t[1])) return Date.UTC(+t[3], months.indexOf(t[2].slice(0, 3).toLowerCase()), +t[1]); return Date.UTC(+t[3], months.indexOf(t[1].slice(0, 3).toLowerCase()), +t[2]); }
+  const ny = s.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i) || s.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{1,2})(?:st|nd|rd|th)?\b/i);
+  if (ny) { if (/^\d/.test(ny[1])) return Date.UTC(2000, months.indexOf(ny[2].slice(0, 3).toLowerCase()), +ny[1]); return Date.UTC(2000, months.indexOf(ny[1].slice(0, 3).toLowerCase()), +ny[2]); }
   return null;
 }
 
@@ -47,7 +49,7 @@ function isUnofficial(d: Doc): boolean {
   const body = d.text;
   if (UNOFFICIAL.test(head)) return true;
   if (/^[A-Z][a-z]+(?: [A-Z][a-z]+)? to (?:the )?[a-z]/.test(d.title) && !OFFICE.test(head)) return true;           // "Meghna to coordinator"
-  if (/^[A-Z][a-z]+(?: [A-Z][a-z]+)?\s*:\s/.test(body) && !OFFICE.test(head + " " + body.slice(0, 40)) && !/\b(cgpa|gpa)\s*[:=]/i.test(body.slice(0, 30))) return true; // chat speaker label
+  if (/^[A-Z][a-z]+(?: [A-Z][a-z]+)?\s*:\s/.test(body) && !OFFICE.test(head + " " + body.slice(0, 40)) && /(\bI\b|\bme\b|\bmy\b|\byou\b|\bbro\b|\byaar\b|\?|!|\blol\b|\bhai\b|\bna\b)/.test(body.slice(0, 120)) && !POLICY_HINT.test(head)) return true; // chat speaker label
   if (/\b(yaar|bhai|bro|mein|tha|hai|kar|hoga|nahi|kya|lol|pls|plz)\b/i.test(body) && !OFFICE.test(head)) return true;
   if (/\b(submitted|uploaded|sent|written|prepared) by\s+[A-Z][a-z]+/.test(d.title) && !OFFICE.test(d.title)) return true;
   if (MESSAGEY_TYPE.test(head) && !OFFICE.test(head)) return true;
@@ -152,7 +154,9 @@ export function solve(input: CaseInput): Result {
   // ----- governing policy -----
   const policyDocs = docs.filter((d) => isPolicyDoc.get(d.id) && !unofficial.has(d.id));
   const relevantPolicies = policyDocs.filter((d) => !driveTokens.length || driveTokens.some((t) => mentions(d, t)));
-  const pool = relevantPolicies.length ? relevantPolicies : policyDocs;
+  // a named drive with no matching policy: only policies that name no company at all may stand in
+  const namesSomeDrive = (d: Doc) => /\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s+(?:Technologies|Tech|Labs|Systems|Solutions|Software|Analytics|Networks|Bank|Finance|Motors|Consulting|Digital|Infotech|Industries|Foods|Pharma|Capital|Energy|Retail|Logistics|Cloud|Infra|Health|Instruments|Aerospace|Structures|Semiconductors)\b/.test(d.full) || /\b(drive|recruit\w*|hiring)\b/i.test(d.full) && /\b[A-Z][a-z]{3,}\b(?=\s+(?:drive|will|is hiring|recruit))/.test(d.full);
+  const pool = relevantPolicies.length ? relevantPolicies : driveTokens.length ? policyDocs.filter((d) => !namesSomeDrive(d)) : policyDocs;
   const supersededIds = new Set<string>();
   for (const d of pool) {
     if (isDraft(d)) supersededIds.add(d.id);
@@ -165,13 +169,14 @@ export function solve(input: CaseInput): Result {
     }
   }
   const governing = pool.filter((d) => !supersededIds.has(d.id));
-  const ordered = [...governing].sort((a, b) => (dateValue(a) ?? 0) - (dateValue(b) ?? 0) || a.order - b.order);
+  const isAmend = (p: Doc) => /\b(addendum|corrigendum|amendment|erratum)\b/i.test(p.full) || /\b(revised|revision|update|amended|correction)\b/i.test(p.title + " " + p.type) || /\b(cut-?off|criteri\w+|threshold|minimum)\b[^.]{0,40}\b(lowered|raised|revised|reduced|relaxed|changed|amended)\b/i.test(p.text);
+  const ordered = [...governing].sort((a, b) => (isAmend(a) ? 1 : 0) - (isAmend(b) ? 1 : 0) || (dateValue(a) ?? 0) - (dateValue(b) ?? 0) || a.order - b.order);
   const criteria = new Map<Attr, Criterion>();
   const rivals = new Map<Attr, Criterion[]>();   // equal-authority finals that disagree
   for (const p of ordered) for (const c of criteriaFromPolicy(p)) {
     const prev = criteria.get(c.attr);
     const prevDoc = prev ? docs.find((d) => d.id === prev.docId)! : null;
-    const amends = CORRECTION.test(p.full) || /\b(addendum|corrigendum|amendment|revised|revision|update)\b/i.test(p.title + " " + p.type);
+    const amends = isAmend(p) || isAmend(prevDoc ?? p) && prevDoc !== null && isAmend(prevDoc);
     const sameRank = prevDoc && !amends && (dateValue(prevDoc) ?? -1) === (dateValue(p) ?? -1) && JSON.stringify(prev!.value) !== JSON.stringify(c.value) && prev!.op === c.op;
     if (sameRank) rivals.set(c.attr, [...(rivals.get(c.attr) ?? [prev!]), c]);
     else rivals.delete(c.attr);
@@ -253,6 +258,7 @@ export function solve(input: CaseInput): Result {
     const met = results.filter((r) => r.status === "met");
     evidence = [...new Set([...open.map((r) => r.policyId), ...met.map((r) => r.policyId)])];
     evidence.push(...conflicts.flatMap((r) => r.factIds));
+    evidence.push(...open.filter((r) => r.status === "missing").flatMap((r) => r.factIds));
     evidence.push(...met.flatMap((r) => r.factIds));
   } else {
     decision = "eligible";
