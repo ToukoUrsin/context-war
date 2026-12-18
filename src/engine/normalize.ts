@@ -18,8 +18,32 @@ const TITLE_KEYS = ["title", "heading", "subject", "name", "label", "header"];
 const TYPE_KEYS = ["type", "kind", "category", "doc_type", "docType", "document_type", "source", "issuer", "issued_by", "from", "author", "sender", "channel", "authority", "status", "version", "origin", "tag", "tags"];
 const DATE_KEYS = ["date", "issued", "issued_on", "issuedOn", "effective", "effective_date", "effectiveDate", "timestamp", "created", "created_at", "updated_at", "sent", "sent_at", "time"];
 
+// common misspellings of the words the reader relies on ("CGAP", "backlgos", "attendence")
+const VOCAB = ["cgpa", "backlog", "backlogs", "attendance", "arrear", "arrears", "eligible", "eligibility", "percentage", "minimum", "maximum", "semester", "registrar", "correction", "corrected", "final", "draft", "policy", "criteria", "debarred", "internship", "certification", "graduation", "batch", "active", "cleared", "pending", "official", "superseded", "supersedes", "addendum", "corrigendum", "verified", "withdrawn"];
+function dl(a: string, b: string): number {
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+  }
+  return d[a.length][b.length];
+}
+const fixCache = new Map<string, string>();
+export function fixTypos(s: string): string {
+  return s.replace(/\b[A-Za-z]{4,14}\b/g, (w) => {
+    const lw = w.toLowerCase();
+    if (fixCache.has(lw)) { const f = fixCache.get(lw)!; return f === lw ? w : f; }
+    let best = lw;
+    if (!VOCAB.includes(lw)) for (const v of VOCAB) { if (Math.abs(v.length - lw.length) > 1 || v[0] !== lw[0] && !(v === "cgpa" && lw[0] === "c")) continue; const dist = dl(lw, v); if (dist === 1 && lw.length >= 4) { best = v; break; } }
+    fixCache.set(lw, best);
+    return best === lw ? w : best;
+  });
+}
+
 export function clean(s: string): string {
-  return s
+  return fixTypos(s)
     .replace(/[\u2018\u2019\u201B]/g, "'").replace(/[\u201C\u201D]/g, '"')
     .replace(/[\u2013\u2014\u2212]/g, "-")
     .replace(/\u2265/g, ">=").replace(/\u2264/g, "<=")

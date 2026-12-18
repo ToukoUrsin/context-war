@@ -258,6 +258,9 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     if (pf.status === "missing" && attr === "twelfth") { const alt = pickFacts("diploma"); if (alt.status !== "missing") pf = alt; }
     const rule = describe(cr);
     const base = { attr, label: ATTR_LABEL[attr], rule, policyId: cr.docId, ...(amendedFrom ? { alsoPolicy: amendedFrom } : {}) };
+    const degFact = facts.find((x) => x.attr === "degree" && x.about !== "other" && Array.isArray(x.value));
+    const studentDeg = degFact ? (degFact.value as string[])[0] : undefined;
+    if (attr === "branch" && studentDeg && addedDegrees.has(studentDeg)) { results.push({ ...base, status: "met", value: studentDeg + " (branch rule is for the original programmes)", factIds: [], note: "An addendum admits " + studentDeg + " students." }); continue; }
     if (pf.status === "missing" && (SOFT.has(attr) && !(attr === "batch" && cr.soft === false) || cr.soft === true)) { results.push({ ...base, status: "met", value: "no record says otherwise", factIds: [], note: "Nothing in the packet shows this rule is broken." }); continue; }
     if (pf.status === "missing") { results.push({ ...base, status: "missing", factIds: [], note: "No official record gives this." }); continue; }
     if (pf.status === "conflict") {
@@ -268,9 +271,6 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
       continue;
     }
     const f = pf.facts[0];
-    const degFact = facts.find((x) => x.attr === "degree" && x.about !== "other" && Array.isArray(x.value));
-    const studentDeg = degFact ? (degFact.value as string[])[0] : undefined;
-    if (attr === "branch" && studentDeg && addedDegrees.has(studentDeg)) { results.push({ ...base, status: "met", value: studentDeg + " (branch rule is for the original programmes)", factIds: [], note: "An addendum admits " + studentDeg + " students." }); continue; }
     if (attr === "cgpa" && (cr as any).byDegree && studentDeg && (cr as any).byDegree[studentDeg] != null) {
       const t = (cr as any).byDegree[studentDeg] as number; const ok = typeof f.value === "number" ? f.value >= t - 1e-9 : null;
       results.push({ ...base, policyId: (cr as any).degreeDoc ?? cr.docId, alsoPolicy: undefined, rule: "CGPA at least " + t.toFixed(1) + " for " + studentDeg, status: ok === null ? "missing" : ok ? "met" : "failed", value: show(f.value, attr), factIds: [f.docId], note: "" });
