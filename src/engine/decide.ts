@@ -1,5 +1,5 @@
 import { Doc, CaseInput } from "./normalize";
-import { Attr, ATTR_LABEL, Criterion, Fact, criteriaFromPolicy, factsFromRecord, evaluate, REQ_RX, splitClauses } from "./extract";
+import { parseDate, Attr, ATTR_LABEL, Criterion, Fact, criteriaFromPolicy, factsFromRecord, evaluate, REQ_RX, splitClauses } from "./extract";
 
 export type Kind = "policy" | "draft_policy" | "record" | "correction" | "message" | "other";
 export interface DocView { id: string; kind: Kind; authority: "governing" | "superseded" | "official" | "not_evidence" | "unrelated"; about: "target" | "other" | "none"; note: string; }
@@ -20,7 +20,7 @@ const FINAL = /\b(final|approved|ratified|published|notified|current|effective|c
 const CORRECTION = /\b(update to|official update|superseding|supersedes|reset to|revoked|rescinded|withdrawn|correction|corrected|corrigendum|errat\w*|amend\w*|rectif\w*|revised (?:record|entry|transcript|marks?|grade|cgpa|result)|updated (?:record|entry|transcript|marks?|grade|cgpa|result)|re-?evaluat\w*|revaluat\w*|supersed\w*|replaces|in place of|instead of|wrongly|incorrectly|clerical error|typo|data entry error|should (?:read|have been))\b/i;
 const POLICY_HINT = /\b(polic(?:y|ies)|criteria|eligibility|circular|notice|notification|guidelines?|rules?|job description|jd|drive (?:details|requirements|announcement)|hiring (?:criteria|requirements)|recruitment (?:drive|notice))\b/i;
 
-const STOP = new Set(["Does", "Do", "Is", "Are", "Can", "Could", "Should", "Will", "Would", "May", "Might", "Has", "Have", "Was", "Were", "The", "A", "An", "For", "To", "Of", "In", "On", "At", "By", "And", "Or", "Not", "Which", "What", "Who", "Whether", "Check", "Please", "Tell", "Decide", "Determine", "Verify", "Confirm", "Student", "Students", "Drive", "Placement", "Campus", "Company", "Eligible", "Eligibility", "Qualify", "Qualifies", "Apply", "Sit", "Interview", "Round", "Final", "Policy", "Record", "Records", "CGPA", "GPA", "Mr", "Ms", "Mrs", "Dr", "Miss", "I", "Given", "Based", "As", "Per", "B", "Tech", "Ltd", "Pvt", "Inc", "Technologies", "Solutions", "Labs", "Systems", "Software", "Services", "Corp", "Group", "Hiring", "Recruitment", "Program", "Programme", "Batch", "Branch", "Dec", "Jan", "Feb", "Mar", "Apr", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "December", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "SDE", "Engineer", "Analyst", "Role", "Intern", "Internship", "Trainee", "Graduate", "Associate", "Developer", "Under", "With", "From", "This", "That", "If", "Then", "Into", "Their", "His", "Her"]);
+const STOP = new Set(["Does", "Do", "Is", "Are", "Can", "Could", "Should", "Will", "Would", "May", "Might", "Has", "Have", "Was", "Were", "The", "A", "An", "For", "To", "Of", "In", "On", "At", "By", "And", "Or", "Not", "Which", "What", "Who", "Whether", "Check", "Please", "Tell", "Decide", "Determine", "Verify", "Confirm", "Student", "Students", "Drive", "Placement", "Campus", "Company", "Eligible", "Eligibility", "Qualify", "Qualifies", "Apply", "Sit", "Interview", "Round", "Final", "Policy", "Record", "Records", "CGPA", "GPA", "Mr", "Ms", "Mrs", "Dr", "Miss", "I", "Given", "Based", "As", "Per", "B", "Tech", "Ltd", "Pvt", "Inc", "Technologies", "Solutions", "Labs", "Systems", "Software", "Services", "Corp", "Group", "Hiring", "Recruitment", "Program", "Programme", "Batch", "Branch", "Dec", "Jan", "Feb", "Mar", "Apr", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "December", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "SDE", "Engineer", "Analyst", "Role", "Intern", "Internship", "Trainee", "Graduate", "Associate", "Developer", "Under", "With", "From", "This", "That", "If", "Then", "Into", "Their", "His", "Her", "Cell", "Office", "Section", "Exam", "Registrar", "Department", "College", "Institute", "University", "Team", "Committee", "Notice", "Allow", "Let", "Officer", "Coordinator", "Board", "Status", "Ok", "Okay", "Eligible?"]);
 function personTokens(q: string): string[] {
   return [...q.matchAll(/\b([A-Z][a-z]+(?:[-'][A-Z]?[a-z]+)?)\b/g)].map((m) => m[1]).filter((w) => !STOP.has(w));
 }
@@ -32,6 +32,8 @@ function mentions(doc: Doc, name: string): boolean { return new RegExp("\\b" + e
 
 function dateValue(d: Doc): number | null {
   const s = (d.date ?? "") + " " + d.full;
+  // the record's own date: its date field, then its title, then the first date in the text
+  for (const part of [d.date ?? "", d.title, d.type + " " + d.meta, d.text]) { const pd = parseDate(part); if (pd != null) return pd; }
   const iso = s.match(/\b(20\d\d)-(\d{1,2})-(\d{1,2})\b/);
   if (iso) return Date.UTC(+iso[1], +iso[2] - 1, +iso[3]);
   const dmy = s.match(/\b(\d{1,2})[\/.-](\d{1,2})[\/.-](20\d\d)\b/);
@@ -102,10 +104,11 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   const { docs, question } = input;
   let q = question || "";
   // a lower-case question ("is arjun nair eligible for quantiva?"): restore capitals from the packet
-  if (!/[A-Z][a-z]/.test(q.replace(/^\s*\w/, "").replace(/\b\w*\d\w*\b/g, ""))) {
-    const caps = new Map<string, string>();
-    for (const d of docs) for (const m of d.full.matchAll(/\b([A-Z][a-z]+)\b/g)) caps.set(m[1].toLowerCase(), m[1]);
-    q = q.replace(/\b([a-z]+)\b/g, (w) => (caps.has(w) && !STOP.has(caps.get(w)!) && w.length > 2 ? caps.get(w)! : w));
+  // lower-case names in the question ("helixa motors drive - is Lakshmi eligible?"): restore capitals the packet uses
+  {
+    const caps = new Map<string, string>(); const lowerSeen = new Set<string>();
+    for (const d of docs) { for (const m of d.full.matchAll(/\b([A-Z][a-z]+)\b/g)) caps.set(m[1].toLowerCase(), m[1]); for (const m of d.full.matchAll(/(?<![.!?:]\s)\b([a-z]{3,})\b/g)) lowerSeen.add(m[1]); }
+    q = q.replace(/\b([a-z]+)\b/g, (w) => (caps.has(w) && !STOP.has(caps.get(w)!) && w.length > 2 && (!lowerSeen.has(w) || q === q.toLowerCase()) ? caps.get(w)! : w));
   }
   const qRolls = rollNumbers(q);
 
@@ -197,9 +200,16 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
       if (ref) supersededIds.add(ref.id);
     }
   }
+  for (const d of pool) {
+    const m = d.text.match(/\b(supersedes|replaces|overrides|cancels|in place of)\b[^.;]{0,80}?\b(policy|policies|notice|circular|criteria|eligibility)\b[^.;]{0,40}/i);
+    if (!m || /\bdraft/i.test(m[0]) || /\b[A-Z]{1,6}[-_ ]?\d{1,4}\b/.test(m[0].replace(/\b(20\d\d|\d{1,2})\b/g, ""))) continue;
+    const mine = dateValue(d) ?? 0;
+    const refDate = parseDate(m[0]);
+    for (const o of pool) if (o.id !== d.id && !isDraft(o)) { const od = dateValue(o) ?? 0; if (refDate != null ? od === refDate : od < mine || (od === mine && o.order < d.order)) supersededIds.add(o.id); }
+  }
   if (opts.ignoreAuthority) supersededIds.clear();
   const governing = pool.filter((d) => !supersededIds.has(d.id));
-  const isAmend = (p: Doc) => /\b(addendum|corrigendum|amendment|erratum)\b/i.test(p.full) || /\b(revised|revision|update|amended|correction)\b/i.test(p.title + " " + p.type) || /\b(cut-?off|criteri\w+|threshold|minimum)\b[^.]{0,40}\b(lowered|raised|revised|reduced|relaxed|changed|amended)\b/i.test(p.text);
+  const isAmend = (p: Doc) => /\b(addendum|corrigendum|amendment|erratum|notice of change|change notice|amendment notice)\b/i.test(p.full) || /\b(revised|revision|update|amended|correction)\b/i.test(p.title + " " + p.type) || /\b(cut-?off|criteri\w+|threshold|minimum)\b[^.]{0,40}\b(lowered|raised|revised|reduced|relaxed|changed|amended)\b/i.test(p.text);
   const ordered = [...governing].sort((a, b) => (isAmend(a) ? 1 : 0) - (isAmend(b) ? 1 : 0) || (dateValue(a) ?? 0) - (dateValue(b) ?? 0) || a.order - b.order);
   const criteria = new Map<Attr, Criterion>();
   const addedDegrees = new Set<string>();
@@ -215,7 +225,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     }
     const prevDoc = prev ? docs.find((d) => d.id === prev.docId)! : null;
     const amends = isAmend(p) || isAmend(prevDoc ?? p) && prevDoc !== null && isAmend(prevDoc);
-    const sameRank = prevDoc && !amends && (dateValue(prevDoc) ?? -1) === (dateValue(p) ?? -1) && JSON.stringify(prev!.value) !== JSON.stringify(c.value) && prev!.op === c.op;
+    const sameRank = prevDoc && !amends && !c.append && (dateValue(prevDoc) ?? -1) === (dateValue(p) ?? -1) && JSON.stringify(prev!.value) !== JSON.stringify(c.value) && prev!.op === c.op;
     if (sameRank) rivals.set(c.attr, [...(rivals.get(c.attr) ?? [prev!]), c]);
     else rivals.delete(c.attr);
     criteria.set(c.attr, c);

@@ -5,8 +5,8 @@
 export interface Expected { decision: string; evidence_sets: string[][]; }
 export function packetIds(c: any): string[] {
   const d = c.documents ?? c.docs ?? c.records;
-  if (Array.isArray(d)) return d.map((x: any, i: number) => typeof x === "string" ? (x.match(/^\s*\[?([A-Za-z]{0,6}[-_ ]?\d{1,4}[A-Za-z]?)\]?\s*[:.\-|]/)?.[1] ?? "D" + (i + 1)) : String(x.id ?? x.doc_id ?? x.docId ?? x.document_id ?? x.record_id ?? "D" + (i + 1)));
-  if (d && typeof d === "object") return Object.entries(d).map(([k, v]: [string, any]) => (v && typeof v === "object" && (v.id ?? v.doc_id)) ? String(v.id ?? v.doc_id) : k);
+  if (Array.isArray(d)) return d.map((x: any, i: number) => typeof x === "string" ? (x.match(/^\s*\[?([A-Za-z]{0,6}[-_ ]?\d{1,4}[A-Za-z]?)\]?\s*[:.\-|]/)?.[1] ?? "D" + (i + 1)) : String(x.id ?? x.doc_id ?? x.docId ?? x.document_id ?? x.documentId ?? x.record_id ?? x.recordId ?? x.ref ?? x.key ?? "D" + (i + 1)));
+  if (d && typeof d === "object") return Object.entries(d).map(([k, v]: [string, any]) => (v && typeof v === "object" && (v.id ?? v.doc_id ?? v.ref)) ? String(v.id ?? v.doc_id ?? v.ref) : k);
   return [];
 }
 export function caseScore(c: any, resp: any): { total: number; decision: number; evidence: number; valid: boolean; why?: string } {

@@ -19,7 +19,7 @@ export function splitClauses(text: string): string[] {
     .replace(/\b([A-Z])\.(?=\s?[A-Z][a-z])/g, "$1");
   return text
     .replace(/(\d)\.(\d)/g, "$1\u0000$2")
-    .split(/(?<=[.!?])\s+|[;\n\u2022]|\s+-\s+(?=[A-Z])/)
+    .split(/(?<=[.!?])\s+|[;\n\u2022]|\s+-\s+(?=[A-Z])|\s(?=\(?\d{1,2}\)\s)|\s(?=\([a-h]\)\s)/)
     .map((s) => s.replace(/\u0000/g, ".").trim())
     .filter((s) => s.length > 1);
 }
@@ -168,7 +168,7 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
         const moved = p.match(/\bfrom\s+(\d+(?:\.\d+)?)\s*%?\s*to\s+(\d+(?:\.\d+)?)/i) || p.match(/\b(?:lowered|raised|revised|reduced|increased|relaxed|changed|amended|updated|corrected|set)\s+(?:it\s+)?to\s+(\d+(?:\.\d+)?)/i);
         const v = moved ? parseFloat(moved[moved.length - 1]) : n.v;
         let op = comparatorFor(HAS_OP.test(opSrc) ? opSrc.replace(/from\s+\d+(?:\.\d+)?\s*%?\s*to/i, "") : c, 0, defOp);
-        if (NEG_ELIG.test(c) && HAS_OP.test(opSrc)) op = invert(op);
+        if (NEG_ELIG.test(opSrc) && HAS_OP.test(opSrc)) op = invert(op);
         add(attr, op, v, c);
         return;
       }
@@ -358,7 +358,8 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
       const activeWord = /\b(active|current|currently|live|pending|standing|outstanding|uncleared|as on|as of|now)\b/i.test(c);
       const historyOnly = (RX.backlogHistory.test(c) || (clearedCtx && !/\b(no|zero|nil|none)\b[^.,]{0,25}\b(active|current|pending|standing)/i.test(c))) && !(/\b(active|pending|standing|outstanding|uncleared|currently)\b[^.,]{0,15}\b(backlogs?|arrears?)\b\s*(?:[:=-]|count|is|are)?\s*(\d|one|two|three)/i.test(c));
       let count: number | "unknown" | null = null;
-      const zero = /\b(no|zero|nil|none|without|free of|clear of|not (?:have|carry) any|doesn't have any|does not have any)\b[^.]{0,30}\b(active |current |pending |live |standing |outstanding )?(backlogs?|arrears?|atkt|kt|back[- ]?papers?)/i.test(c) || /\b(backlogs?|arrears?|kts?)\b\s*(?:\([^)]*\))?\s*(?:[:=-]|count|status|is|are|stands at|now|are now|is now|reduced to|now at)?\s*(?:0\b|nil\b|none\b|zero\b|no\b)/i.test(c) || /\ball (?:backlogs?|arrears?)\b[^.]{0,20}\bcleared\b/i.test(c) || /\bcleared (?:all|every|his|her|the) (?:\w+ )?(?:backlogs?|arrears?)/i.test(c) || /\b(?:nil|zero|no) (?:standing |active |pending |live )?(?:backlogs?|arrears?|kts?)\b/i.test(c);
+      const neverHad = /\bnever (?:had|have|has|carried|failed)\b[^.]{0,25}\b(backlogs?|arrears?|kts?)\b|\bnever failed\b/i.test(c);
+      const zero = neverHad || /\b(no|zero|nil|none|without|free of|clear of|not (?:have|carry) any|doesn't have any|does not have any)\b[^.]{0,30}\b(active |current |pending |live |standing |outstanding )?(backlogs?|arrears?|atkt|kt|back[- ]?papers?)/i.test(c) || /\b(backlogs?|arrears?|kts?)\b\s*(?:\([^)]*\))?\s*(?:[:=-]|count|status|is|are|stands at|now|are now|is now|reduced to|now at)?\s*(?:0\b|nil\b|none\b|zero\b|no\b)/i.test(c) || /\ball (?:backlogs?|arrears?)\b[^.]{0,20}\bcleared\b/i.test(c) || /\bcleared (?:all|every|his|her|the) (?:\w+ )?(?:backlogs?|arrears?)/i.test(c) || /\b(?:nil|zero|no) (?:standing |active |pending |live )?(?:backlogs?|arrears?|kts?)\b/i.test(c);
       const corr = isCorrection || /\b(correct|revis|amend|updat|instead|wrong|error)\w*/i.test(c) ? correctedNumber(c, nums) : undefined;
       if (corr && Number.isInteger(corr.v)) count = corr.v;
       else if (zero) count = 0;
@@ -379,7 +380,7 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
           add("backlogs", count, c);
           // a non-zero active count is also history; "no backlogs ever" is zero history
           if (typeof count === "number" && count > 0) add("backlog_history", count, c);
-          if (count === 0 && /\b(ever|never had|no backlog history|no history of|at any (?:time|point)|clean (?:academic )?record|current or past|past or present)\b/i.test(c)) add("backlog_history", 0, c);
+          if (count === 0 && (neverHad || /\b(ever|never had|no backlog history|no history of|at any (?:time|point)|clean (?:academic )?record|current or past|past or present|active or cleared)\b/i.test(c))) add("backlog_history", 0, c);
         }
       }
     }
@@ -410,7 +411,7 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
     if (RX.placed.test(c)) {
       if (/\b(unplaced|not (?:yet )?placed|no (?:job )?offers?|has not (?:received|accepted) any offer|without an? offer|not holding|does not hold|doesn't hold)\b/i.test(c)) add("placed", false, c);
       else if (/\b(withdrawn|revoked|rescinded|cancelled|declined)\b/i.test(c)) add("placed", false, c);
-      else { const lpa = c.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?|l\.p\.a)/i); out.filter((f) => f.attr === "placed").forEach(() => 0); add("placed", true, c); const f = out.find((x) => x.attr === "placed"); if (f && lpa) f.extra = parseFloat(lpa[1]); }
+      else { const lpa = c.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?|l\.p\.a)/i) ?? text.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?|l\.p\.a)/i); out.filter((f) => f.attr === "placed").forEach(() => 0); add("placed", true, c); const f = out.find((x) => x.attr === "placed"); if (f && lpa) f.extra = parseFloat(lpa[1]); }
     }
     if (/\b(date of birth|d\.?o\.?b|born on|born)\b/i.test(c)) { const d = parseDate(c); if (d) { add("age", 0, c); const f = out.find((x) => x.attr === "age")!; f.dob = d; f.value = "dob" as any; } }
     else if (/\b(aged|age|years old)\b/i.test(c)) { const n = pickNum(c, c.search(/\bage/i), (x) => x.v >= 15 && x.v <= 60 && Number.isInteger(x.v)); if (n) add("age", n.v, c); }
