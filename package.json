@@ -1,0 +1,9 @@
+{
+  "name": "context-war",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun tests/run.ts",
+    "start": "bun server.ts"
+  }
+}
