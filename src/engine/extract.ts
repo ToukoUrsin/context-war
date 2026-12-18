@@ -104,7 +104,7 @@ export function pickNum(c: string, kwi: number, ok: (n: Num) => boolean, preferP
 
 // ---------- comparators ----------
 export type Op = ">=" | ">" | "<=" | "<" | "==" | "in" | "notin" | "false" | "true";
-export interface Criterion { attr: Attr; op: Op; value: number | string[] | boolean; text: string; docId: string; extra?: number; byBranch?: Record<string, number>; upToSem?: number; }
+export interface Criterion { attr: Attr; op: Op; value: number | string[] | boolean; text: string; docId: string; extra?: number; byBranch?: Record<string, number>; upToSem?: number; soft?: boolean; append?: "add" | "remove"; ratio?: number; ctc?: number; }
 
 function comparatorFor(clause: string, kw: number, defaultOp: Op): Op {
   const c = clause.toLowerCase();
@@ -117,7 +117,7 @@ function comparatorFor(clause: string, kw: number, defaultOp: Op): Op {
 }
 
 // does the clause state a requirement (policy language)?
-export const REQ_RX = /\b(only|must|should|required?|requires|requirement|need(?:s|ed)?|eligib\w*|criteri\w*|cut-?off|minimum|maximum|at least|at most|no more than|not more than|not below|allowed|permitted|only (?:for|students|candidates|open)|open (?:to|for)|qualif\w*|mandatory|not eligible|ineligible|disqualif\w*|barred|cannot apply|can apply|may apply|shall)\b/i;
+export const REQ_RX = /\b(may not|will not be allowed|not allowed|cannot|can not|barred|only|must|should|required?|requires|requirement|need(?:s|ed)?|eligib\w*|criteri\w*|cut-?off|minimum|maximum|at least|at most|no more than|not more than|not below|allowed|permitted|only (?:for|students|candidates|open)|open (?:to|for)|qualif\w*|mandatory|not eligible|ineligible|disqualif\w*|barred|cannot apply|can apply|may apply|shall)\b/i;
 
 // ---------- policy criteria extraction ----------
 const PCT_ATTRS = new Set<Attr>(["attendance", "tenth", "twelfth", "diploma", "ug"]);
@@ -198,9 +198,14 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
       let years: string[];
       if (range) { let end = range[2]; if (end.length === 2) end = "20" + end; years = [end]; }
       else years = [...new Set(yrs.map(String))];
+      const inParens = years.every((y) => new RegExp("\\([^)]*" + y + "[^)]*\\)").test(c)) && !/\b(only|restricted|exclusively)\b[^.]{0,30}\b20[1-4]\d/i.test(c.replace(/\([^)]*\)/g, ""));
       if (negative) { if (!out.some((x) => x.attr === "batch")) add("batch", "notin", years, c); }
-      else if (REQ_RX.test(c) || /\bonly\b/i.test(c)) add("batch", "in", years, c);
+      else if (REQ_RX.test(c) || /\bonly\b/i.test(c)) { add("batch", "in", years, c); const cr = out.find((x) => x.attr === "batch"); if (cr) cr.soft = inParens; }
     }
+    // amendments to the branch list
+    const addB = c.match(/\b(is|are)\s+(added to|included in)\s+(?:the\s+)?(?:list of\s+)?(?:eligible|allowed|permitted)?\s*branch/i) || c.match(/\b(add(?:s|ed)?|include[sd]?)\b[^.]{0,60}\bto (?:the )?(?:list of )?(?:eligible )?branches\b/i);
+    const remB = c.match(/\b(is|are)\s+(removed from|excluded from|dropped from)\s+(?:the\s+)?(?:list of\s+)?(?:eligible|allowed)?\s*branch/i);
+    if ((addB || remB) && branchesIn(c).length) { const cr: Criterion = { attr: "branch", op: "in", value: branchesIn(c), text: c, docId: doc.id, append: addB ? "add" : "remove" }; const i = out.findIndex((x) => x.attr === "branch"); if (i < 0) out.push(cr); else out[i] = cr; continue; }
     // branch
     if (!perBranch && (RX.branch.test(c) || /\b(open (?:only )?(?:to|for)|only for|students of|hiring from|recruit(?:ing|s)? from)\b/i.test(c) || (/\b(BE|BTech|B\.?E|B\.?Tech|MTech|MCA)\b/.test(c) && branchesIn(c).length >= 1))) {
       const br = branchesIn(c);
@@ -211,9 +216,11 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
       }
     }
     // already placed / offer rules
-    if (RX.placed.test(c) || /\bholding (?:an? )?(?:[\w-]+ )?(?:offer|job)\b|\b(?:one|1) (?:student|candidate),? (?:one|1)\b|\bdream\b/i.test(c)) {
+    if (RX.placed.test(c) || /\bholding (?:an? )?(?:[\w-]+ )?(?:offer|job)\b|\b(?:one|1) (?:student|candidate),? (?:one|1)\b|\bdream\b|\balready hold\b/i.test(c)) {
       const neg = /\b(not|no|ineligible|cannot|can't|barred|excluded|only unplaced|unplaced only|disqualif\w*|unplaced)\b/i.test(c);
-      if (neg) { const lpa = c.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?|l\.p\.a)/i); add("placed", "false", false, c, lpa ? parseFloat(lpa[1]) : undefined); }
+      const ratio = c.match(/\bat least\s*(\d+(?:\.\d+)?)\s*(?:x|times)\b/i) || c.match(/(\d+(?:\.\d+)?)\s*(?:x|times)\s+(?:their|the|his|her)\s+(?:accepted |current |existing )?(?:offer|ctc|package)/i);
+      if (ratio) { const ctc = c.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?)/i) || text.match(/\bctc\s*(?:of\s*)?(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?)/i) || text.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?)/i); add("placed", "false", false, c); const cr = out.find((x) => x.attr === "placed")!; cr.ratio = parseFloat(ratio[1]); if (ctc) cr.ctc = parseFloat(ctc[1]); }
+      else if (neg) { const lpa = c.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?|l\.p\.a)/i); add("placed", "false", false, c, lpa ? parseFloat(lpa[1]) : undefined); }
     }
     // gap
     if (RX.gap.test(c)) { const zero = /\b(no|zero|nil|without)\b[^.]{0,25}gap/i.test(c) && !NEG_ELIG.test(c); const n = pickNum(c, 0, (x) => x.v <= 10); if (zero) add("gap", "<=", 0, c); else if (n) { let op = comparatorFor(c, 0, "<="); if (NEG_ELIG.test(c)) op = invert(op); add("gap", op, n.v, c); } else if (NEG_ELIG.test(c)) add("gap", "<=", 0, c); }
@@ -255,6 +262,12 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean): Fact[] {
     if (lastNumAttr && !RX.cgpa.test(c) && !RX.attendance.test(c) && !RX.backlog.test(c) && !RX.tenth.test(c) && !RX.twelfth.test(c)) {
       const mv = c.match(/\bfrom\s+(\d+(?:\.\d+)?)\s*%?\s*to\s+(\d+(?:\.\d+)?)/i) || c.match(/\b(?:corrected|revised|amended|changed|updated|reduced|increased)\s+to\s+(\d+(?:\.\d+)?)/i) || c.match(/\b(?:should (?:read|be)|correct (?:value|figure) is|now (?:reads|stands at|is))\s+(\d+(?:\.\d+)?)/i) || c.match(/\bcorrect(?:ed)? (?:figure|value|percentage|cgpa|marks?|count|number|grade)\b[^.]{0,50}?\b(?:is|reads|=|:)\s*(\d+(?:\.\d+)?)/i);
       if (mv) { const v = parseFloat(mv[mv.length - 1]); const i = out.findIndex((f) => f.attr === lastNumAttr); const f = { attr: lastNumAttr, value: v, docId: doc.id, text: c }; if (i < 0) out.push(f); else out[i] = f; continue; }
+    }
+    if (isCorrection && /\b(suspended|withdrawn|cancel+ed|void|withheld|invalid(?:ated)?|retracted|rescinded|annulled|on hold|kept in abeyance|struck off)\b/i.test(c) && !/\b(?:to|now|revised to|corrected to|should read|is)\s+\d/i.test(c)) {
+      let hit = false;
+      for (const [a, rx] of [["cgpa", RX.cgpa], ["attendance", RX.attendance], ["tenth", RX.tenth], ["twelfth", RX.twelfth], ["diploma", RX.diploma], ["ug", RX.ug]] as [Attr, RegExp][]) if (rx.test(c)) { const i = out.findIndex((f) => f.attr === a); const f = { attr: a, value: "unknown" as const, docId: doc.id, text: c }; if (i < 0) out.push(f); else out[i] = f; hit = true; }
+      if (RX.backlog.test(c)) { const i = out.findIndex((f) => f.attr === "backlogs"); const f = { attr: "backlogs" as Attr, value: "unknown" as const, docId: doc.id, text: c }; if (i < 0) out.push(f); else out[i] = f; hit = true; }
+      if (hit) continue;
     }
     const pendingWord = /\b(pending|awaited|not (?:yet )?(?:available|declared|published|updated|received|released|provided|submitted|verified)|withheld|unknown|to be (?:confirmed|declared|updated|verified)|under (?:review|revaluation|re-?evaluation|verification)|missing|not on (?:file|record)|unavailable|tbd|tbc|n\/a)\b/i;
     // CGPA
@@ -342,6 +355,7 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean): Fact[] {
 
 export function evaluate(cr: Criterion, v: Fact["value"], extra?: number): boolean | null {
   if (v === "unknown") return null;
+  if (cr.attr === "placed" && v === true && cr.ratio != null && cr.ctc != null && extra != null) return cr.ctc >= cr.ratio * extra - 1e-9;
   if (cr.attr === "placed" && v === true && cr.extra != null && extra != null) return extra < cr.extra;
   switch (cr.op) {
     case ">=": return typeof v === "number" ? v >= (cr.value as number) - 1e-9 : null;

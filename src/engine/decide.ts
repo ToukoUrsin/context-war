@@ -3,7 +3,7 @@ import { Attr, ATTR_LABEL, Criterion, Fact, criteriaFromPolicy, factsFromRecord,
 
 export type Kind = "policy" | "draft_policy" | "record" | "correction" | "message" | "other";
 export interface DocView { id: string; kind: Kind; authority: "governing" | "superseded" | "official" | "not_evidence" | "unrelated"; about: "target" | "other" | "none"; note: string; }
-export interface CriterionResult { attr: Attr; label: string; rule: string; policyId: string; status: "met" | "failed" | "missing" | "conflict"; value?: string; factIds: string[]; note: string; }
+export interface CriterionResult { attr: Attr; label: string; rule: string; policyId: string; alsoPolicy?: string; status: "met" | "failed" | "missing" | "conflict"; value?: string; factIds: string[]; note: string; }
 export interface Result {
   case_id: string | number | null;
   decision: "eligible" | "ineligible" | "insufficient_info";
@@ -134,11 +134,12 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     return drive;
   };
   const scored = runs.map((r) => ({ r, s: scoreRun(r) })).filter((x) => !(q.slice(Math.max(0, x.r.start - 1), x.r.start) === "(" && q.slice(x.r.end, x.r.end + 1) === ")"));
-  const studentRun = [...scored].sort((a, b) => a.s - b.s)[0];
+  const rollOnly = qRolls.length > 0 && !scored.some((x) => x.s < 0);
+  const studentRun = rollOnly ? undefined : [...scored].sort((a, b) => a.s - b.s)[0];
   const studentTokens = studentRun && studentRun.s < 2 ? studentRun.r.words.filter((w) => !/^(Technologies|Tech|Labs|Systems|Solutions|Software|Corp|Inc|Ltd|Pvt)$/.test(w)) : [];
-  const driveTokens = scored.filter((x) => x !== studentRun && x.s >= 0).flatMap((x) => x.r.words.slice(0, 1));
+  const driveTokens = scored.filter((x) => x !== studentRun && (x.s >= 0 || rollOnly)).flatMap((x) => x.r.words.slice(0, 1));
   const studentLabel = studentTokens.join(" ") || qRolls.join(" ") || "the student";
-  const driveLabel = scored.filter((x) => x !== studentRun && x.s >= 0).map((x) => x.r.words.join(" ")).join(", ") || "the drive";
+  const driveLabel = scored.filter((x) => x !== studentRun && (x.s >= 0 || rollOnly)).map((x) => x.r.words.join(" ")).join(", ") || "the drive";
 
   const aboutTarget = (d: Doc): "target" | "other" | "none" => {
     if (qRolls.some((r) => d.full.toUpperCase().includes(r))) return "target";
@@ -182,8 +183,13 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   const ordered = [...governing].sort((a, b) => (isAmend(a) ? 1 : 0) - (isAmend(b) ? 1 : 0) || (dateValue(a) ?? 0) - (dateValue(b) ?? 0) || a.order - b.order);
   const criteria = new Map<Attr, Criterion>();
   const rivals = new Map<Attr, Criterion[]>();   // equal-authority finals that disagree
-  for (const p of ordered) for (const c of criteriaFromPolicy(p)) {
+  for (const p of ordered) for (const c0 of criteriaFromPolicy(p)) {
+    let c = c0;
     const prev = criteria.get(c.attr);
+    if (c.append && prev && prev.op === "in" && Array.isArray(prev.value)) {
+      const vals = c.append === "add" ? [...new Set([...(prev.value as string[]), ...(c.value as string[])])] : (prev.value as string[]).filter((x) => !(c.value as string[]).includes(x));
+      c = { ...prev, value: vals, docId: c.docId, text: prev.text + " / " + c.text, amendedFrom: prev.docId } as any;
+    }
     const prevDoc = prev ? docs.find((d) => d.id === prev.docId)! : null;
     const amends = isAmend(p) || isAmend(prevDoc ?? p) && prevDoc !== null && isAmend(prevDoc);
     const sameRank = prevDoc && !amends && (dateValue(prevDoc) ?? -1) === (dateValue(p) ?? -1) && JSON.stringify(prev!.value) !== JSON.stringify(c.value) && prev!.op === c.op;
@@ -224,10 +230,11 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
 
   for (const [attr, cr] of criteria) {
     let pf = pickFacts(attr);
+    const amendedFrom = (cr as any).amendedFrom as string | undefined;
     if (pf.status === "missing" && attr === "twelfth") { const alt = pickFacts("diploma"); if (alt.status !== "missing") pf = alt; }
     const rule = describe(cr);
-    const base = { attr, label: ATTR_LABEL[attr], rule, policyId: cr.docId };
-    if (pf.status === "missing" && SOFT.has(attr)) { results.push({ ...base, status: "met", value: "no record says otherwise", factIds: [], note: "Nothing in the packet shows this rule is broken." }); continue; }
+    const base = { attr, label: ATTR_LABEL[attr], rule, policyId: cr.docId, ...(amendedFrom ? { alsoPolicy: amendedFrom } : {}) };
+    if (pf.status === "missing" && (SOFT.has(attr) && !(attr === "batch" && cr.soft === false) || cr.soft === true)) { results.push({ ...base, status: "met", value: "no record says otherwise", factIds: [], note: "Nothing in the packet shows this rule is broken." }); continue; }
     if (pf.status === "missing") { results.push({ ...base, status: "missing", factIds: [], note: "No official record gives this." }); continue; }
     if (pf.status === "conflict") {
       const evals = pf.facts.map((f) => evaluate(cr, f.value, f.extra));
@@ -281,7 +288,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   } else if (failed.length) {
     decision = "ineligible";
     const f = failed[0];
-    evidence = [f.policyId, ...f.factIds];
+    evidence = [f.policyId, ...(f.alsoPolicy ? [f.alsoPolicy] : []), ...f.factIds];
   } else if (open.length) {
     decision = "insufficient_info";
     // the smallest set that shows the gap: the policy, what IS proven, and both sides of any conflict
@@ -294,7 +301,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   } else {
     decision = "eligible";
     const proven = results.filter((r) => r.factIds.length);
-    evidence = [...new Set((proven.length ? proven : results).map((r) => r.policyId)), ...new Set(results.flatMap((r) => r.factIds))];
+    evidence = [...new Set((proven.length ? proven : results).flatMap((r) => [r.policyId, ...(r.alsoPolicy ? [r.alsoPolicy] : [])])), ...new Set(results.flatMap((r) => r.factIds))];
   }
   evidence = [...new Set(evidence)].filter((id) => docs.some((d) => d.id === id)).slice(0, 5);
   if (!evidence.length && docs.length) evidence = [(governing[0] ?? pool[0] ?? docs[0]).id];
