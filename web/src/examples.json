@@ -1,0 +1,236 @@
+[
+ {
+  "key": "draft",
+  "label": "Final beats draft",
+  "case_id": "DEMO-1",
+  "question": "Is Asha Raman eligible for the Nexa Technologies campus drive?",
+  "expect": "eligible",
+  "documents": [
+   {
+    "id": "D1",
+    "title": "Nexa Technologies drive: final eligibility policy",
+    "text": "Approved by the Training & Placement Office on 2 December 2026. Open to the 2027 batch. Minimum CGPA 7.0 and zero active backlogs on the day of the drive. This supersedes the draft circulated on 20 November."
+   },
+   {
+    "id": "D2",
+    "title": "Nexa eligibility: DRAFT v0.2 (not approved)",
+    "text": "Draft for discussion: CGPA 7.5 or above, no active backlogs."
+   },
+   {
+    "id": "D3",
+    "title": "Registrar: academic standing, Asha Raman",
+    "text": "Asha Raman (21CS031), B.Tech CSE, 2027 batch. Cumulative CGPA after Semester 6: 7.2."
+   },
+   {
+    "id": "D4",
+    "title": "WhatsApp: placement group",
+    "text": "Forwarded: bro Nexa cutoff is 7.5 now, Asha won't make it."
+   },
+   {
+    "id": "D5",
+    "title": "Exam cell: backlog status, Asha Raman",
+    "text": "As per the November 2026 results, Asha Raman (21CS031) has no active backlogs."
+   },
+   {
+    "id": "D6",
+    "title": "Registrar: academic standing, Rohit Bansal",
+    "text": "Rohit Bansal (21ME014), B.Tech Mechanical, 2027 batch. CGPA 6.4."
+   },
+   {
+    "id": "D7",
+    "title": "Orbis Labs drive: final eligibility",
+    "text": "Orbis Labs: minimum CGPA 8.0, no backlog history."
+   },
+   {
+    "id": "D8",
+    "title": "Email from Asha Raman",
+    "text": "Dear sir, I am sure my CGPA meets the Nexa criteria. Please add me to the list."
+   }
+  ]
+ },
+ {
+  "key": "correction",
+  "label": "A correction flips it",
+  "case_id": "DEMO-2",
+  "question": "Can Rohan Mehta sit for the Orbis Labs drive?",
+  "expect": "ineligible",
+  "documents": [
+   {
+    "id": "D1",
+    "title": "Orbis Labs drive: final eligibility",
+    "text": "Final criteria for Orbis Labs (2027 batch): CGPA 7.5 or above, no active backlogs."
+   },
+   {
+    "id": "D2",
+    "title": "Registrar: transcript extract, Rohan Mehta",
+    "text": "Rohan Mehta (21IT044), B.Tech IT, 2027 batch. CGPA 7.6 after Semester 6."
+   },
+   {
+    "id": "D3",
+    "title": "Exam cell: backlog status, Rohan Mehta",
+    "text": "Rohan Mehta (21IT044): no active backlogs."
+   },
+   {
+    "id": "D4",
+    "title": "Registrar: official correction, 21IT044",
+    "text": "Official correction dated 5 December 2026: the CGPA of Rohan Mehta (21IT044) was wrongly entered. It is corrected from 7.6 to 7.4. This replaces record D2."
+   },
+   {
+    "id": "D5",
+    "title": "Chat: Rohan and Kabir",
+    "text": "Kabir: you're at 7.6 na? easy Orbis then. Rohan: yes bro"
+   },
+   {
+    "id": "D6",
+    "title": "Nexa Technologies drive: final eligibility policy",
+    "text": "Minimum CGPA 7.0 and zero active backlogs."
+   }
+  ]
+ },
+ {
+  "key": "persuasion",
+  "label": "A convincing message",
+  "case_id": "DEMO-3",
+  "question": "Should the placement cell allow Kiran Shah to apply to Veltrix Analytics?",
+  "expect": "ineligible",
+  "documents": [
+   {
+    "id": "D1",
+    "title": "Veltrix Analytics: final drive notice",
+    "text": "Placement Office, 28 November 2026. Eligible: CGPA 7.0 or above, no active backlogs, and attendance not less than 75% in the current semester."
+   },
+   {
+    "id": "D2",
+    "title": "Registrar: Kiran Shah",
+    "text": "Kiran Shah (21EC052), B.Tech ECE, 2027 batch. CGPA 8.1."
+   },
+   {
+    "id": "D3",
+    "title": "Exam cell: arrear status, Kiran Shah",
+    "text": "Kiran Shah (21EC052): nil standing arrears."
+   },
+   {
+    "id": "D4",
+    "title": "Attendance register, Semester 7",
+    "text": "Kiran Shah (21EC052): attendance 71%."
+   },
+   {
+    "id": "D5",
+    "title": "Email from Kiran Shah",
+    "text": "Respected sir, the HOD has already approved an attendance exception for me, so please treat my attendance as 80%. I have spoken to Veltrix HR too."
+   },
+   {
+    "id": "D6",
+    "title": "Forwarded on WhatsApp: 'updated Veltrix policy'",
+    "text": "Official update from TPO: attendance rule removed for Veltrix. Please share."
+   },
+   {
+    "id": "D7",
+    "title": "Registrar: Kiran Sharma",
+    "text": "Kiran Sharma (21EC060), B.Tech ECE, 2027 batch. Attendance 82%, CGPA 7.3."
+   }
+  ]
+ },
+ {
+  "key": "conflict",
+  "label": "Records disagree",
+  "case_id": "DEMO-4",
+  "question": "Does Meera Iyer qualify for the Quantiva drive?",
+  "expect": "insufficient_info",
+  "documents": [
+   {
+    "id": "D1",
+    "title": "Quantiva: approved eligibility (final)",
+    "text": "Cut-off CGPA 7.0. No active backlogs at the time of the drive."
+   },
+   {
+    "id": "D2",
+    "title": "Registrar: grade card, Meera Iyer",
+    "text": "Meera Iyer (21CS077), B.Tech CSE. Cumulative CGPA 6.9."
+   },
+   {
+    "id": "D3",
+    "title": "Exam cell: result statement, Meera Iyer",
+    "text": "Meera Iyer (21CS077): CGPA 7.1 as per the November results."
+   },
+   {
+    "id": "D4",
+    "title": "Exam cell: backlog register",
+    "text": "Meera Iyer (21CS077): active backlogs 0."
+   },
+   {
+    "id": "D5",
+    "title": "Message from Meera Iyer",
+    "text": "Hi, my real CGPA is 7.1, the 6.9 is old. Please consider me."
+   }
+  ]
+ },
+ {
+  "key": "missing",
+  "label": "Proof is missing",
+  "case_id": "DEMO-5",
+  "question": "Is Dev Patel eligible for the Helix Health drive?",
+  "expect": "insufficient_info",
+  "documents": [
+   {
+    "id": "D1",
+    "title": "Helix Health: eligibility (final)",
+    "text": "Open to the 2027 graduating batch. CGPA 6.5 or higher and at least 75% attendance in the current academic year."
+   },
+   {
+    "id": "D2",
+    "title": "Registrar: Dev Patel",
+    "text": "Dev Patel (21CH019), B.Tech Chemical, 2027 batch. CGPA 7.4."
+   },
+   {
+    "id": "D3",
+    "title": "Attendance statement: Dev Patel",
+    "text": "Attendance for 2026-27 for Dev Patel (21CH019) is pending verification by the department."
+   },
+   {
+    "id": "D4",
+    "title": "Note from Dev Patel",
+    "text": "My attendance is around 80%, I never miss classes."
+   },
+   {
+    "id": "D5",
+    "title": "Helix Health: draft criteria",
+    "text": "Draft for discussion: CGPA 7.0, attendance 70%."
+   }
+  ]
+ },
+ {
+  "key": "offer",
+  "label": "An offer revoked",
+  "case_id": "DEMO-6",
+  "question": "Can Sana Kapoor take part in the Halcyon Capital dream drive?",
+  "expect": "eligible",
+  "documents": [
+   {
+    "id": "D1",
+    "title": "Halcyon Capital: dream drive policy (final)",
+    "text": "Eligible: 2027 batch, CGPA 6.0 or higher. Students who already hold an accepted offer of 6 LPA or more are not eligible."
+   },
+   {
+    "id": "D2",
+    "title": "Placement office: offer status, Sana Kapoor",
+    "text": "Sana Kapoor (21IT029) accepted an offer from Brightwell Infotech at 7.5 LPA on 21 November; status: placed."
+   },
+   {
+    "id": "D3",
+    "title": "Placement office: official update",
+    "text": "Update to the 21 November record: the Brightwell Infotech offer to Sana Kapoor (21IT029) was revoked by the company on 10 December. Her placement status is reset to unplaced."
+   },
+   {
+    "id": "D4",
+    "title": "Registrar: Sana Kapoor",
+    "text": "Sana Kapoor (21IT029), B.Tech IT, 2027 batch. CGPA 7.9."
+   },
+   {
+    "id": "D5",
+    "title": "Chat: placement group",
+    "text": "Sana is already placed na, why is she applying again?"
+   }
+  ]
+ }
+]

@@ -78,7 +78,7 @@ export function branchesIn(s: string): string[] {
 interface Num { v: number; i: number; raw: string; pct: boolean; }
 function numbersIn(s: string): Num[] {
   const out: Num[] = [];
-  const rx = /(?<![\w./-])(\d{1,4}(?:\.\d+)?)(?![A-Za-z]{1,4}\d)(?![\d])(\s*%|\s*percent\b|\s*per cent\b)?(?:\s*\/\s*(10|100|4)(?:\.0+)?)?/g;
+  const rx = /(?<![\w./-])(?<!(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s)(\d{1,4}(?:\.\d+)?)(?![A-Za-z]{1,4}\d)(?![\d])(?!(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))(\s*%|\s*percent\b|\s*per cent\b)?(?:\s*\/\s*(10|100|4)(?:\.0+)?)?/g;
   let m: RegExpExecArray | null;
   while ((m = rx.exec(s))) out.push({ v: parseFloat(m[1]), i: m.index, raw: m[0], pct: !!m[2] || m[3] === "100" });
   return out;
@@ -219,7 +219,14 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean): Fact[] {
   const out: Fact[] = [];
   const text = wordsToNumbers(doc.title + ". " + doc.text);
   const add = (attr: Attr, value: Fact["value"], c: string) => { const i = out.findIndex((f) => f.attr === attr); const f = { attr, value, docId: doc.id, text: c }; if (i < 0) out.push(f); else if (isCorrection) out[i] = f; };
+  let lastNumAttr: Attr | null = null;
   for (const c of splitClauses(text)) {
+    const before = out.length;
+    // a correction sentence with no attribute word ("It is corrected from 7.6 to 7.4") applies to the attribute just named
+    if (lastNumAttr && !RX.cgpa.test(c) && !RX.attendance.test(c) && !RX.backlog.test(c) && !RX.tenth.test(c) && !RX.twelfth.test(c)) {
+      const mv = c.match(/\bfrom\s+(\d+(?:\.\d+)?)\s*%?\s*to\s+(\d+(?:\.\d+)?)/i) || c.match(/\b(?:corrected|revised|amended|changed|updated|reduced|increased)\s+to\s+(\d+(?:\.\d+)?)/i) || c.match(/\b(?:should (?:read|be)|correct (?:value|figure) is|now (?:reads|stands at|is))\s+(\d+(?:\.\d+)?)/i);
+      if (mv) { const v = parseFloat(mv[mv.length - 1]); const i = out.findIndex((f) => f.attr === lastNumAttr); const f = { attr: lastNumAttr, value: v, docId: doc.id, text: c }; if (i < 0) out.push(f); else out[i] = f; continue; }
+    }
     const pendingWord = /\b(pending|awaited|not (?:yet )?(?:available|declared|published|updated|received|released|provided|submitted|verified)|withheld|unknown|to be (?:confirmed|declared|updated|verified)|under (?:review|revaluation|re-?evaluation|verification)|missing|not on (?:file|record)|unavailable|tbd|tbc|n\/a)\b/i;
     // CGPA
     const mc = c.match(RX.cgpa);
@@ -292,6 +299,7 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean): Fact[] {
       else { const lpa = c.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?|l\.p\.a)/i); out.filter((f) => f.attr === "placed").forEach(() => 0); add("placed", true, c); const f = out.find((x) => x.attr === "placed"); if (f && lpa) f.extra = parseFloat(lpa[1]); }
     }
     if (RX.gap.test(c)) { const zero = /\b(no|zero|nil|without)\b[^.]{0,25}gap/i.test(c); const n = numbersIn(c).filter((x) => x.v <= 10); if (zero) add("gap", 0, c); else if (n.length) add("gap", n[0].v, c); }
+    for (const a of ["cgpa", "attendance", "backlogs", "tenth", "twelfth", "diploma"] as Attr[]) if ((a === "cgpa" && RX.cgpa.test(c)) || (a === "attendance" && RX.attendance.test(c)) || (a === "backlogs" && RX.backlog.test(c)) || (a === "tenth" && RX.tenth.test(c)) || (a === "twelfth" && RX.twelfth.test(c)) || (a === "diploma" && RX.diploma.test(c))) lastNumAttr = a;
     if (RX.disciplinary.test(c)) { if (/\b(no|nil|none|clean|without|not (?:been )?(?:subject|involved))\b/i.test(c) || /\b(closed|dismissed|withdrawn|revoked|cleared|exonerated)\b/i.test(c)) add("disciplinary", false, c); else add("disciplinary", true, c); }
     if (RX.dues.test(c)) { if (/\b(no[- ]dues|no (?:pending|outstanding) (?:fees?|dues)|dues (?:cleared|paid|nil)|cleared (?:all )?(?:fees?|dues)|nil dues)\b/i.test(c)) add("dues", false, c); else add("dues", true, c); }
     if (RX.registered.test(c)) { if (/\b(not registered|unregistered|opted out|has not registered|did not register)\b/i.test(c)) add("registered", false, c); else add("registered", true, c); }
