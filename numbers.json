@@ -1,6 +1,6 @@
 {
- "commit": "cd211e8",
- "measured_at": "2026-12-18T15:16:13.640Z",
+ "commit": "45fbf4d",
+ "measured_at": "2026-12-18T15:19:32.385Z",
  "repo": "https://github.com/ToukoUrsin/context-war",
  "sets": {
   "dev": {
@@ -104,5 +104,5 @@
    "value": "69.6"
   }
  ],
- "note": "Test packets were written and labelled by separate AI agents from the problem statement alone. They are ours, not the organiser's: the organiser's qualifying cases are hidden. Packets used while building: 210, mean 99.3. Held-out packets (never opened while building): 60, mean 91.5. Commit cd211e8."
+ "note": "Test packets were written and labelled by separate AI agents from the problem statement alone. They are ours, not the organiser's: the organiser's qualifying cases are hidden. Packets used while building: 210, mean 99.3. Held-out packets (never opened while building): 60, mean 91.5. Commit 45fbf4d."
 }

@@ -4,7 +4,7 @@
 
 - Live: https://hk-klymb-ai-hackathon-202.fly.dev
 - API: `POST https://hk-klymb-ai-hackathon-202.fly.dev/api/context-war`
-- Deployed commit: <!--commit-->`cd211e8` (also at `/health`)<!--/commit-->
+- Deployed commit: <!--commit-->`45fbf4d` (also at `/health`)<!--/commit-->
 - Problem: Klymb Vibe Code Hackathon 2026, Problem 1 "Context War"
 
 ## Inputs and outputs
@@ -61,7 +61,7 @@ Cheaper alternatives on the held-out set (engine minus alternative, bootstrap 95
 | Say eligible, cite records naming the student | 50.8 | 30.5 to 49 |
 | Same reader, authority rules off (drafts, corrections, messages treated alike) | 69.6 | 14.4 to 29.7 |
 
-Measured on commit cd211e8 at 2026-12-18T15:16:13.640Z.
+Measured on commit 45fbf4d at 2026-12-18T15:19:32.385Z.
 <!--/numbers-->
 
 The test packets are ours, not the organiser's: separate AI agents wrote and labelled them from the problem statement alone, before the engine ran (prompts in [PROMPTS.md](PROMPTS.md)). Sets in `tests/cases/` were used while building. Sets in `tests/heldout/` were never opened while building; set C started as held-out and became a building set after it had been measured twice (83.3, then 83.25).
