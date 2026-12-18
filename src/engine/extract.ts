@@ -1,6 +1,7 @@
 import { Doc, CaseInput } from "./normalize";
 
 // ---------- small helpers ----------
+export const escRx = (s: string) => s.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
 const WORDNUM: Record<string, number> = { zero: 0, nil: 0, none: 0, no: 0, one: 1, single: 1, a: 1, an: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 const DIGITW: Record<string, string> = { zero: "0", one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9" };
 // "seven point two" -> "7.2"
@@ -24,9 +25,9 @@ export function splitClauses(text: string): string[] {
 }
 
 // ---------- attributes ----------
-export type Attr = "age" | "debarred" | "internship" | "degree" | "lateral" | "ug" | "cgpa" | "backlogs" | "backlog_history" | "attendance" | "tenth" | "twelfth" | "diploma" | "batch" | "branch" | "placed" | "gap" | "disciplinary" | "dues" | "registered";
+export type Attr = "subject" | "cert" | "age" | "debarred" | "internship" | "degree" | "lateral" | "ug" | "cgpa" | "backlogs" | "backlog_history" | "attendance" | "tenth" | "twelfth" | "diploma" | "batch" | "branch" | "placed" | "gap" | "disciplinary" | "dues" | "registered";
 export const ATTR_LABEL: Record<Attr, string> = {
-  age: "Age", debarred: "Not debarred from placements", internship: "Verified internship", degree: "Degree programme", lateral: "Not a lateral-entry student",
+  subject: "Subject marks", cert: "Required certification", age: "Age", debarred: "Not debarred from placements", internship: "Verified internship", degree: "Degree programme", lateral: "Not a lateral-entry student",
   ug: "Degree aggregate",
   cgpa: "CGPA", backlogs: "Active backlogs", backlog_history: "Backlog history", attendance: "Attendance", tenth: "Class 10 marks", twelfth: "Class 12 marks", diploma: "Diploma marks",
   batch: "Graduating batch", branch: "Branch", placed: "Not already placed", gap: "Education gap", disciplinary: "No disciplinary action", dues: "No pending dues", registered: "Registered for placements",
@@ -45,7 +46,7 @@ const RX = {
   branch: /\b(branch(?:es)?|department|dept\.?|stream|discipline|specialization|specialisation|programme|program|degree)\b/i,
   placed: /\b(offer (?:accepted|letter issued|received|confirmed)|accepted the offer|status\s*:?\s*placed|(?:hold|holds|holding|has|have|having|accepted|with)\s+(?:an?\s+)?(?:[\w-]+\s+){0,2}(?:offer|job)s?|already placed|placed students?|is placed|was placed|been placed|got placed|placed (?:at|with|in)|holding an? (?:offer|job)|holds an? (?:offer|job)|has an? (?:offer|job)|accepted an? (?:offer|job)|offer letter|one (?:student|candidate),? one (?:offer|job)|one[- ]offer|unplaced|not (?:yet )?placed|no (?:job )?offers?|existing offer|prior offer|signed an? offer|joining letter)\b/i,
   gap: /\b(gap (?:year|years|in (?:studies|education|academics))|year gap|education(?:al)? gap|academic gap|break in (?:studies|education)|years? of gap)\b/i,
-  disciplinary: /\b(disciplinary|misconduct|suspen\w*|debarred|malpractice|ragging|show[- ]cause)\b/i,
+  disciplinary: /\b(disciplinary action|disciplinary proceedings?|disciplinary record|disciplinary penalty|disciplinary committee|probation|misconduct|malpractice|ragging|show[- ]cause|suspended from (?:the )?(?:college|institute|classes))\b/i,
   dues: /\b(pending (?:\w+ )?fees?|(?:\w+ )?fees? of rs\.?|dues statement|no-dues certificate|fee dues|fees? (?:due|pending|unpaid|outstanding)|no[- ]dues|dues (?:pending|outstanding|cleared)|pending dues|outstanding (?:fees?|dues))\b/i,
   registered: /\b(registered (?:on|with|for|in) (?:the )?(?:placement|portal|drive|t&p|tpo|campus)|placement registration|registration (?:status|form|for placements?)|opted (?:in|out)|not registered|unregistered|has registered|is registered)\b/i,
 };
@@ -63,7 +64,6 @@ const BRANCHES: [string, RegExp][] = [
   ["AIDS", /\b(ai\s?&\s?ds|aids|ai\s?(?:and|&)\s?data science|artificial intelligence (?:and|&) data science)\b/i],
   ["AIML", /\b(ai\s?&\s?ml|aiml|ai\s?(?:and|&)\s?ml|artificial intelligence (?:and|&) machine learning)\b/i],
   ["DS", /\b(data science)\b/i],
-  ["MCA", /\bmca\b/i], ["MBA", /\bmba\b/i], ["BCA", /\bbca\b/i], ["BSC", /\bb\.?\s?sc\b/i], ["MTECH", /\bm\.?\s?tech\b/i],
   ["ISE", /\b(ise|information science)\b/i],
   ["INSTR", /\binstrumentation\b/i], ["AERO", /\baero(?:nautical|space)?\b/i], ["AUTO", /\bautomobile\b/i],
 ];
@@ -86,7 +86,7 @@ export function branchesIn(s: string): string[] {
 interface Num { v: number; i: number; raw: string; pct: boolean; }
 function numbersIn(s: string): Num[] {
   const out: Num[] = [];
-  const rx = /(?<![\w./-])(?<!(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s)(\d{1,4}(?:\.\d+)?)(?![A-Za-z]{1,4}\d)(?![\d])(?!(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))(\s*%|\s*percent\b|\s*per cent\b)?(?:\s*\/\s*(10|100|4)(?:\.0+)?)?/g;
+  const rx = /(?<![\w./-])(?<!(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s)(\d{1,4}(?:\.\d+)?)(?![A-Za-z]{1,4}\d)(?![\d])(?!(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))(\s*%|\s*percent\b|\s*per cent\b)?(?:\s*\/\s*(10|100|4)(?:\.0+)?)?/gi;
   let m: RegExpExecArray | null;
   while ((m = rx.exec(s))) out.push({ v: parseFloat(m[1]), i: m.index, raw: m[0], pct: !!m[2] || m[3] === "100" });
   return out;
@@ -105,7 +105,7 @@ export function pickNum(c: string, kwi: number, ok: (n: Num) => boolean, preferP
 
 // ---------- comparators ----------
 export type Op = ">=" | ">" | "<=" | "<" | "==" | "in" | "notin" | "false" | "true";
-export interface Criterion { attr: Attr; op: Op; value: number | string[] | boolean; text: string; docId: string; extra?: number; byBranch?: Record<string, number>; upToSem?: number; soft?: boolean; append?: "add" | "remove"; ratio?: number; ctc?: number; minDob?: number; refDate?: number; }
+export interface Criterion { attr: Attr; op: Op; value: number | string[] | boolean; text: string; docId: string; extra?: number; byBranch?: Record<string, number>; upToSem?: number; soft?: boolean; append?: "add" | "remove"; ratio?: number; ctc?: number; minDob?: number; refDate?: number; subject?: { name: string; code?: string }; certKey?: string; }
 
 function comparatorFor(clause: string, kw: number, defaultOp: Op): Op {
   const c = clause.toLowerCase();
@@ -131,7 +131,7 @@ export function parseDate(s: string): number | null {
   m = s.match(/\b(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\b/); if (m) return Date.UTC(+m[3], +m[2] - 1, +m[1]);
   return null;
 }
-const DEGREES: [string, RegExp][] = [["BTECH", /\b(b\.?\s?tech|b\.?\s?e\.?(?=[\s/,)])|btech|bachelor of (?:technology|engineering))\b/i], ["MTECH", /\b(m\.?\s?tech|m\.?\s?e\.?(?=[\s/,)]))\b/i], ["MCA", /\bmca\b/i], ["BCA", /\bbca\b/i], ["MBA", /\bmba\b/i], ["BSC", /\bb\.?\s?sc\b/i], ["MSC", /\bm\.?\s?sc\b/i], ["DIPLOMA", /\bdiploma (?:holders?|students?|programme)\b/i]];
+const DEGREES: [string, RegExp][] = [["BTECH", /\b(b\.?\s?tech|b\.?\s?e\.?(?=[\s/,)])|btech|bachelor of (?:technology|engineering))\b/i], ["MTECH", /\b(m\.?\s?tech|m\.?\s?e\.?(?=[\s/,)]))\b/i], ["MCA", /\b(mca|master of computer applications)\b/i], ["BCA", /\bbca\b/i], ["MBA", /\bmba\b/i], ["BSC", /\bb\.?\s?sc\b/i], ["MSC", /\bm\.?\s?sc\b/i], ["DIPLOMA", /\bdiploma (?:holders?|students?|programme)\b/i]];
 export function degreesIn(s: string): string[] { return DEGREES.filter(([, rx]) => rx.test(s)).map(([d]) => d); }
 
 // ---------- policy criteria extraction ----------
@@ -217,6 +217,11 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
       if (negative) { if (!out.some((x) => x.attr === "batch")) add("batch", "notin", years, c); }
       else if (REQ_RX.test(c) || /\bonly\b/i.test(c)) { add("batch", "in", years, c); const cr = out.find((x) => x.attr === "batch"); if (cr) cr.soft = inParens; }
     }
+    // "MCA students of the 2027 batch may also apply. For MCA students the CGPA cut-off is 7.5"
+    { const dg = degreesIn(c); if (dg.length && /\b(may also apply|are also eligible|can also apply|also open to|now also eligible)\b/i.test(c)) { const cr: Criterion = { attr: "degree", op: "in", value: dg, text: c, docId: doc.id, append: "add" }; out.push(cr); }
+      const dc = c.match(/\bfor\s+(mca|m\.?\s?tech|mba|bca|b\.?\s?sc|m\.?\s?sc)\s+students?\b[^.]{0,40}?\b(?:cgpa|cut-?off)[^.]{0,20}?(\d+(?:\.\d+)?)/i);
+      if (dc) { const d = degreesIn(dc[1])[0]; if (d) out.push({ attr: "cgpa", op: ">=", value: parseFloat(dc[2]), text: c, docId: doc.id, byDegree: { [d]: parseFloat(dc[2]) } } as any); }
+      if (dg.length && /\b(may also apply|are also eligible|can also apply)\b/i.test(c)) continue; }
     // amendments to the branch list
     const addB = c.match(/\b(is|are)\s+(added to|included in)\s+(?:the\s+)?(?:list of\s+)?(?:eligible|allowed|permitted)?\s*branch/i) || (/\b(?:students?|branch(?:es)?|candidates?)\b[^.]{0,20}\b(?:is|are)\s+(?:now\s+)?also\s+(?:eligible|allowed|permitted|included)\b|\bnow also open to\b|\bextended to (?:include )?\b/i.test(c) ? [c] as any : null) || c.match(/\b(add(?:s|ed)?|include[sd]?)\b[^.]{0,60}\bto (?:the )?(?:list of )?(?:eligible )?branches\b/i);
     const remB = c.match(/\b(is|are)\s+(removed from|excluded from|dropped from)\s+(?:the\s+)?(?:list of\s+)?(?:eligible|allowed)?\s*branch/i);
@@ -237,6 +242,17 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
       const ratio = cw.match(/\bat least\s*(\d+(?:\.\d+)?)\s*(?:x|times)\b/i) || cw.match(/(\d+(?:\.\d+)?)\s*(?:x|times)\s+(?:their|the|his|her)\s+(?:accepted |current |existing )?(?:offer|ctc|package)/i);
       if (ratio) { const ctc = c.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?)/i) || text.match(/\bctc\s*(?:of\s*)?(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?)/i) || text.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?)/i); add("placed", "false", false, c); const cr = out.find((x) => x.attr === "placed")!; cr.ratio = parseFloat(ratio[1]); if (ctc) cr.ctc = parseFloat(ctc[1]); }
       else if (neg) { const lpa = c.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?|l\.p\.a)/i); add("placed", "false", false, c, lpa ? parseFloat(lpa[1]) : undefined); }
+      else if (/\b(?:may|can) apply only if\b|\bonly if\b/i.test(c)) { const cap = c.match(/\b(?:below|less than|under|lower than)\s*(?:rs\.?\s*)?(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?)/i); if (cap) add("placed", "false", false, c, parseFloat(cap[1])); }
+    }
+    // marks in a named subject ("at least 60 out of 100 in Digital Electronics (EC302)")
+    {
+      const sm = c.match(/\b(?:at least|minimum(?: of)?|not less than)\s+(\d+(?:\.\d+)?)\s*(?:%|percent|out of 100|\/100|marks)?\s+(?:marks\s+)?in\s+(?:the\s+)?([A-Z][A-Za-z&-]*(?:\s+(?:and\s+|&\s+|of\s+)?[A-Z][A-Za-z&-]*){0,5})(?:\s*\(([A-Z]{2,4}\s?-?\d{3,4})\))?/);
+      if (sm && !/^(Class|Std|Standard|SSC|HSC|Attendance|CGPA|GPA|B|BTech|Degree|Graduation|Aggregate|X|XII|Diploma|UG|Semester|Sem)\b/i.test(sm[2])) { add("subject", ">=", parseFloat(sm[1]), c); const cr = out.find((x) => x.attr === "subject")!; cr.subject = { name: sm[2].trim(), code: sm[3]?.replace(/\s|-/g, "") }; }
+    }
+    // a required certification
+    if (/\bcertif\w*\b/i.test(c) && /\b(must|should|required|mandatory|compulsory|need(?:s|ed)?)\b/i.test(c) && !/\bnot (?:required|mandatory|needed)\b/i.test(c)) {
+      const key = (c.match(/\b([A-Z]{2,}[A-Za-z0-9]*|Azure|Google|Oracle|Salesforce|Cisco|Microsoft|Red Hat|NPTEL|Coursera)\b/g) ?? []).find((w) => !/^(CGPA|GPA|CSE|IT|ECE|EEE|ME|CE|MCA|LPA|TPO|B|FINAL)$/.test(w));
+      if (key) { add("cert", "true", true, c); out.find((x) => x.attr === "cert")!.certKey = key; }
     }
     // age
     if (/\b(age|aged|older than|younger than|years? old|years? of age|born (?:on or )?(?:after|before))\b/i.test(c)) {
@@ -285,7 +301,8 @@ function correctedNumber(c: string, nums: Num[]): Num | undefined {
   return undefined;
 }
 
-export function factsFromRecord(doc: Doc, isCorrection: boolean): Fact[] {
+export interface Hints { subjects: { name: string; code?: string }[]; certKeys: string[] }
+export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = { subjects: [], certKeys: [] }): Fact[] {
   const out: Fact[] = [];
   const text = wordsToNumbers(doc.title + ". " + doc.text).replace(/\s*\|\s*/g, ": ");
   const add = (attr: Attr, value: Fact["value"], c: string) => { const i = out.findIndex((f) => f.attr === attr); const f = { attr, value, docId: doc.id, text: c }; if (i < 0) out.push(f); else if (isCorrection) out[i] = f; };
@@ -303,7 +320,24 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean): Fact[] {
       if (RX.backlog.test(c)) { const i = out.findIndex((f) => f.attr === "backlogs"); const f = { attr: "backlogs" as Attr, value: "unknown" as const, docId: doc.id, text: c }; if (i < 0) out.push(f); else out[i] = f; hit = true; }
       if (hit) continue;
     }
-    const pendingWord = /\b(pending|awaited|not (?:yet )?(?:available|declared|published|updated|received|released|provided|submitted|verified)|withheld|unknown|to be (?:confirmed|declared|updated|verified)|under (?:review|revaluation|re-?evaluation|verification)|missing|not on (?:file|record)|unavailable|tbd|tbc|n\/a)\b/i;
+    for (const s of hints.subjects) {
+      const nm = c.toLowerCase().indexOf(s.name.toLowerCase()); const cd = s.code ? c.replace(/\s|-/g, "").toUpperCase().indexOf(s.code.toUpperCase()) : -1;
+      if (nm < 0 && cd < 0) continue;
+      const at = nm >= 0 ? nm : 0;
+      const ok = (x: Num) => x.v <= 100 && !(x.v >= 1900) && !(s.code && s.code.includes(String(x.v)));
+      const nums = numbersIn(c).filter(ok);
+      const corr = isCorrection || /\b(revis|revaluat|correct)\w*/i.test(c) ? correctedNumber(c, nums) : undefined;
+      const n = corr ?? pickNum(c, at, ok, true);
+      if (n) add("subject", n.v, c);
+      else if (/\b(pending|awaited|withheld|not (?:yet )?(?:declared|published|available))\b/i.test(c)) add("subject", "unknown", c);
+    }
+    for (const k of hints.certKeys) {
+      if (!new RegExp("\\b" + escRx(k) + "\\b", "i").test(c) || !/\b(certif\w*|credential)\b/i.test(c)) continue;
+      if (/\b(does not hold|no certification|not certified|has not (?:completed|cleared|passed))\b/i.test(c)) add("cert", false, c);
+      else if (/\b(not verified|unverified|no record|re-?check|pending|awaiting|awaited|could not be verified|expired|invalid|under verification)\b/i.test(c)) add("cert", "unknown", c);
+      else if (/\b(verified|valid|holds|has|completed|passed|issued|cleared|confirmed)\b/i.test(c)) add("cert", true, c);
+    }
+    const pendingWord = /\b(cannot be (?:certified|confirmed|verified|determined|issued)|not on record|pending|awaited|not (?:yet )?(?:available|declared|published|updated|received|released|provided|submitted|verified)|withheld|unknown|to be (?:confirmed|declared|updated|verified)|under (?:review|revaluation|re-?evaluation|verification)|missing|not on (?:file|record)|unavailable|tbd|tbc|n\/a)\b/i;
     // CGPA
     const mc = c.match(RX.cgpa);
     if (mc && !/\bsgpa\b/i.test(mc[0])) {
@@ -380,7 +414,7 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean): Fact[] {
     }
     if (/\b(date of birth|d\.?o\.?b|born on|born)\b/i.test(c)) { const d = parseDate(c); if (d) { add("age", 0, c); const f = out.find((x) => x.attr === "age")!; f.dob = d; f.value = "dob" as any; } }
     else if (/\b(aged|age|years old)\b/i.test(c)) { const n = pickNum(c, c.search(/\bage/i), (x) => x.v >= 15 && x.v <= 60 && Number.isInteger(x.v)); if (n) add("age", n.v, c); }
-    if (/\b(debar\w*|blacklist\w*|barred from (?:placements?|campus))\b/i.test(c)) add("debarred", /\b(not|never|no|lifted|revoked|withdrawn|cleared|ended|expired)\b/i.test(c) ? false : true, c);
+    if (/\b(debar\w*|blacklist\w*|barred from (?:placements?|campus))\b/i.test(c)) add("debarred", /\b(?:not|never|no longer)\s+(?:been\s+)?(?:debarred|blacklisted)|\b(?:debarment|blacklisting|ban)\b[^.]{0,40}\b(?:lifted|revoked|withdrawn|cancelled|ended|expired|set aside)\b|\b(?:lifted|revoked|withdrawn|cancelled|set aside)\b[^.]{0,40}\b(?:debar\w*|blacklist\w*)|\bno (?:debarment|disciplinary)\b/i.test(c) ? false : true, c);
     if (/\binternship\b/i.test(c)) { if (/\b(no internship|not (?:yet )?(?:completed|verified|done)|pending|incomplete|unverified|awaited|not submitted)\b/i.test(c)) add("internship", /\b(pending|awaited|unverified|not (?:yet )?verified)\b/i.test(c) ? "unknown" : false, c); else if (/\b(completed|verified|done|certificate)\b/i.test(c)) add("internship", true, c); }
     if (/\blateral[- ]entry\b/i.test(c)) add("lateral", /\b(not|no)\b[^.]{0,15}lateral/i.test(c) ? false : true, c);
     { const dg = degreesIn(c); if (dg.length === 1 && /\b(enrol\w*|student|studying|programme|program|pursuing|admitted|registrar|degree)\b/i.test(c)) add("degree", dg, c); }
@@ -390,6 +424,16 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean): Fact[] {
     if (RX.dues.test(c)) { if (/\b(no[- ]dues|no (?:pending|outstanding) (?:fees?|dues)|dues (?:cleared|paid|nil)|cleared (?:all )?(?:fees?|dues)|nil dues)\b/i.test(c)) add("dues", false, c); else add("dues", true, c); }
     if (RX.registered.test(c)) { if (/\b(not registered|unregistered|opted out|has not registered|did not register)\b/i.test(c)) add("registered", false, c); else add("registered", true, c); }
   }
+  // a required certification is judged on the whole record
+  for (const k of hints.certKeys) {
+    const t = doc.title + ". " + doc.text;
+    if (!new RegExp("\\b" + escRx(k) + "\\b", "i").test(t) || !/\b(certif\w*|credential)\b/i.test(t)) continue;
+    let v: Fact["value"] | null = null;
+    if (/\b(does not hold|no certification|not certified|has not (?:completed|cleared|passed))\b/i.test(t)) v = false;
+    else if (/\b(not verified|unverified|no record|re-?check|pending|awaiting|awaited|could not be verified|expired|invalid|under verification|returned no)\b/i.test(t)) v = "unknown";
+    else if (/\b(verified|valid|holds|completed|passed|issued|cleared|confirmed)\b/i.test(t)) v = true;
+    if (v !== null) { const i = out.findIndex((f) => f.attr === "cert"); const f = { attr: "cert" as Attr, value: v, docId: doc.id, text: t }; if (i < 0) out.push(f); else out[i] = f; }
+  }
   return out;
 }
 
@@ -398,12 +442,13 @@ export function evaluate(cr: Criterion, v: Fact["value"], extra?: number, dob?: 
   if (cr.attr === "age") {
     if (cr.minDob != null) return dob != null ? dob >= cr.minDob : null;
     const ref = cr.refDate ?? Date.UTC(2026, 11, 31);
-    const age = dob != null ? Math.floor((ref - dob) / (365.2425 * 86400000)) : typeof v === "number" ? v : null;
+    const yrs = (a: number, b: number) => { const A = new Date(a), B = new Date(b); let y = B.getUTCFullYear() - A.getUTCFullYear(); if (B.getUTCMonth() < A.getUTCMonth() || (B.getUTCMonth() === A.getUTCMonth() && B.getUTCDate() < A.getUTCDate())) y--; return y; };
+    const age = dob != null ? yrs(dob, ref) : typeof v === "number" ? v : null;
     if (age == null) return null;
     return cr.op === "<" ? age < (cr.value as number) : age <= (cr.value as number);
   }
   if (cr.attr === "placed" && v === true && cr.ratio != null && cr.ctc != null) return extra != null ? cr.ctc >= cr.ratio * extra - 1e-9 : null;
-  if (cr.attr === "placed" && v === true && cr.extra != null && extra != null) return extra < cr.extra;
+  if (cr.attr === "placed" && v === true && cr.extra != null) return extra != null ? extra < cr.extra : null;
   switch (cr.op) {
     case ">=": return typeof v === "number" ? v >= (cr.value as number) - 1e-9 : null;
     case ">": return typeof v === "number" ? v > (cr.value as number) : null;

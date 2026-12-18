@@ -68,9 +68,10 @@ function isDraft(d: Doc): boolean {
   // phrases that mention a draft only to replace it are final signals
   const strip = (s: string) => s.replace(/\b(supersed\w*|replac\w*|overrid\w*|in place of|instead of)\b[^.;]{0,40}\bdraft\w*/gi, " FINAL ").replace(/\bnot (?:yet )?(?:final|approved|official)\b|\bnon-?final\b|\bpre-?final\b/gi, " DRAFTMARK ");
   const h = strip(head), l = strip(lead), all = strip(d.text);
-  const DR = /\b(draft|proposed|tentative|provisional|preliminary|for (?:discussion|comments?|review|feedback)|under (?:review|discussion|consideration)|do not circulate|working copy|DRAFTMARK|superseded|outdated|obsolete|withdrawn|old version|previous version|earlier version|deprecated|rescinded|no longer (?:valid|applies|applicable|in force)|archived|expired|cancelled|v0\.\d)\b/gi;
+  const DR = /\b(draft|proposed|tentative|provisional|preliminary|for (?:discussion|comments?|review|feedback)|under (?:review|discussion|consideration)|do not circulate|working copy|DRAFTMARK|outdated|obsolete|old version|previous version|earlier version|deprecated|archived|v0\.\d)\b/gi;
+  const DRH = /\b(superseded|withdrawn|rescinded|cancelled|expired|no longer (?:valid|applies|applicable|in force))\b/gi;
   const FI = /\b(final|FINAL|approved|ratified|published|notified|in force|effective|official notice)\b/gi;
-  const ds = (h.match(DR)?.length ?? 0) * 2 + (l.match(DR)?.length ?? 0) * 2 + (all.match(/\b(this (?:is a )?draft|has been (?:withdrawn|superseded|replaced)|is superseded|stands withdrawn)\b/gi)?.length ?? 0) * 2;
+  const ds = (h.match(DR)?.length ?? 0) * 2 + (h.match(DRH)?.length ?? 0) * 2 + (l.match(DR)?.length ?? 0) * 2 + (all.match(/\b(this (?:is a )?draft|has been (?:withdrawn|superseded|replaced)|is superseded|stands withdrawn)\b/gi)?.length ?? 0) * 2;
   const fs = (h.match(FI)?.length ?? 0) * 2 + (l.match(FI)?.length ?? 0) * 2;
   if (ds === 0) return false;
   return ds > fs || (ds === fs && DR.test(h));
@@ -189,15 +190,25 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
       if (ref && ref.id !== d.id && pool.includes(ref)) supersededIds.add(ref.id);
     }
   }
+  for (const d of docs) {
+    if (unofficial.has(d.id)) continue;
+    for (const m of d.full.matchAll(/\b(addendum|amendment|corrigendum|circular|notice|notification)\s*(?:no\.?\s*)?(\d+)\s+(?:is|has been|stands|are)\s+(?:hereby\s+)?(withdrawn|cancelled|rescinded|revoked|superseded|annulled)/gi)) {
+      const ref = docs.find((x) => x.id !== d.id && new RegExp("\\b" + m[1] + "\\s*(?:no\\.?\\s*)?" + m[2] + "\\b", "i").test(x.title + " " + x.text.slice(0, 80)) && pool.includes(x));
+      if (ref) supersededIds.add(ref.id);
+    }
+  }
   if (opts.ignoreAuthority) supersededIds.clear();
   const governing = pool.filter((d) => !supersededIds.has(d.id));
   const isAmend = (p: Doc) => /\b(addendum|corrigendum|amendment|erratum)\b/i.test(p.full) || /\b(revised|revision|update|amended|correction)\b/i.test(p.title + " " + p.type) || /\b(cut-?off|criteri\w+|threshold|minimum)\b[^.]{0,40}\b(lowered|raised|revised|reduced|relaxed|changed|amended)\b/i.test(p.text);
   const ordered = [...governing].sort((a, b) => (isAmend(a) ? 1 : 0) - (isAmend(b) ? 1 : 0) || (dateValue(a) ?? 0) - (dateValue(b) ?? 0) || a.order - b.order);
   const criteria = new Map<Attr, Criterion>();
+  const addedDegrees = new Set<string>();
   const rivals = new Map<Attr, Criterion[]>();   // equal-authority finals that disagree
   for (const p of ordered) for (const c0 of criteriaFromPolicy(p)) {
     let c = c0;
     const prev = criteria.get(c.attr);
+    if ((c as any).byDegree && prev && prev.attr === "cgpa") { c = { ...prev, byDegree: { ...((prev as any).byDegree ?? {}), ...(c as any).byDegree }, amendedFrom: prev.docId, docId: prev.docId, degreeDoc: c.docId } as any; criteria.set(c.attr, c); continue; }
+    if (c.append === "add" && c.attr === "degree") for (const x of c.value as string[]) addedDegrees.add(x);
     if (c.append && prev && prev.op === "in" && Array.isArray(prev.value)) {
       const vals = c.append === "add" ? [...new Set([...(prev.value as string[]), ...(c.value as string[])])] : (prev.value as string[]).filter((x) => !(c.value as string[]).includes(x));
       c = { ...prev, value: vals, docId: c.docId, text: prev.text + " / " + c.text, amendedFrom: prev.docId } as any;
@@ -214,6 +225,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   type FactRec = Fact & { correction: boolean; order: number; date: number | null; about: "target" | "other" | "none" };
   const facts: FactRec[] = [];
   const correctionIds = new Set<string>();
+  const hints = { subjects: [...criteria.values()].filter((c) => c.subject).map((c) => c.subject!), certKeys: [...criteria.values()].filter((c) => c.certKey).map((c) => c.certKey!) };
   for (const d of docs) {
     if (isPolicyDoc.get(d.id) && !CORRECTION.test(d.title + " " + d.type)) continue;
     if (unofficial.has(d.id)) continue;
@@ -221,7 +233,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     if (about === "other") continue;
     const corr = !opts.ignoreAuthority && CORRECTION.test(d.full);
     if (corr) correctionIds.add(d.id);
-    for (const f of factsFromRecord(d, corr)) facts.push({ ...f, correction: corr, order: d.order, date: dateValue(d), about });
+    for (const f of factsFromRecord(d, corr, hints)) facts.push({ ...f, correction: corr, order: d.order, date: dateValue(d), about });
   }
   const anyTarget = facts.some((f) => f.about === "target");
 
@@ -256,6 +268,14 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
       continue;
     }
     const f = pf.facts[0];
+    const degFact = facts.find((x) => x.attr === "degree" && x.about !== "other" && Array.isArray(x.value));
+    const studentDeg = degFact ? (degFact.value as string[])[0] : undefined;
+    if (attr === "branch" && studentDeg && addedDegrees.has(studentDeg)) { results.push({ ...base, status: "met", value: studentDeg + " (branch rule is for the original programmes)", factIds: [], note: "An addendum admits " + studentDeg + " students." }); continue; }
+    if (attr === "cgpa" && (cr as any).byDegree && studentDeg && (cr as any).byDegree[studentDeg] != null) {
+      const t = (cr as any).byDegree[studentDeg] as number; const ok = typeof f.value === "number" ? f.value >= t - 1e-9 : null;
+      results.push({ ...base, policyId: (cr as any).degreeDoc ?? cr.docId, alsoPolicy: undefined, rule: "CGPA at least " + t.toFixed(1) + " for " + studentDeg, status: ok === null ? "missing" : ok ? "met" : "failed", value: show(f.value, attr), factIds: [f.docId], note: "" });
+      continue;
+    }
     if (attr === "cgpa" && cr.upToSem && f.sem && f.sem < cr.upToSem) {
       results.push({ ...base, status: "missing", value: show(f.value, attr) + " (through semester " + f.sem + ")", factIds: [f.docId], note: "The rule needs the CGPA through semester " + cr.upToSem + "; the record stops at semester " + f.sem + "." });
       continue;
