@@ -27,7 +27,7 @@ export const ATTR_LABEL: Record<Attr, string> = {
 
 const RX = {
   cgpa: /\b(c\.?\s?g\.?\s?p\.?\s?a\.?|cgpi|c\.?p\.?i\.?|gpa|grade point average|aggregate grade|pointer)\b/i,
-  backlog: /\b(backlogs?|arrears?|a\.?t\.?k\.?t\.?|back[- ]?papers?|supplementar(?:y|ies)|re-?appears?|kt|failed (?:subjects?|papers?|courses?))\b/i,
+  backlog: /\b(backlogs?|arrears?|a\.?t\.?k\.?t\.?s?|back[- ]?papers?|supplementar(?:y|ies)|re-?appears?|kts?|failed (?:subjects?|papers?|courses?))\b/i,
   backlogHistory: /\b(history of (?:any )?(?:backlogs?|arrears?)|(?:backlog|arrear)s? history|(?:dead|cleared|past|previous|total|cumulative) (?:backlogs?|arrears?)|ever (?:had|failed)|any backlogs? (?:in the past|ever)|(?:backlogs?|arrears?) (?:at any (?:time|point)|ever))\b/i,
   attendance: /\battendance\b/i,
   tenth: /\b(10th|tenth|class (?:x|10)\b|x(?:th)? (?:std|standard|class|board)|ssc|sslc|secondary school|matric(?:ulation)?)\b/i,
@@ -117,11 +117,13 @@ const PCT_ATTRS = new Set<Attr>(["attendance", "tenth", "twelfth", "diploma"]);
 function splitParts(clause: string): string[] {
   return clause.replace(/(\d),(\d)/g, "$1\u0001$2").split(/,|\band\b|\bplus\b|\balong with\b|\bas well as\b/i).map((p) => p.replace(/\u0001/g, ",").trim()).filter(Boolean);
 }
+const NEG_ELIG = /\b(not eligible|ineligible|not be eligible|disqualif\w*|barred|cannot (?:apply|register|sit|participate)|will not be (?:considered|allowed|shortlisted)|not (?:be )?(?:allowed|permitted|considered)|are excluded|is excluded|rejected)\b/i;
+function invert(op: Op): Op { return ({ ">=": "<", ">": "<=", "<=": ">", "<": ">=" } as Record<string, Op>)[op] ?? op; }
 const HAS_OP = /(at least|minimum|\bmin\b|not (?:be )?(?:less|lower) than|no less than|not below|below|above|more than|less than|or (?:above|more|higher|better)|and above|>=|<=|>|<|cut-?off|at most|maximum|\bmax\b|no more than|not more than|up to|upto)/i;
 
 export function criteriaFromPolicy(doc: Doc): Criterion[] {
   const out: Criterion[] = [];
-  const text = wordsToNumbers(doc.title + ". " + doc.text);
+  const text = wordsToNumbers(doc.title + ". " + doc.text).replace(/\s*\|\s*/g, ": ");
   const add = (attr: Attr, op: Op, value: number | string[] | boolean, c: string, extra?: number) => {
     const cr: Criterion = { attr, op, value, text: c, docId: doc.id, ...(extra != null ? { extra } : {}) };
     const i = out.findIndex((x) => x.attr === attr);
@@ -142,7 +144,8 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
         if (!n) continue;
         const moved = p.match(/\bfrom\s+(\d+(?:\.\d+)?)\s*%?\s*to\s+(\d+(?:\.\d+)?)/i) || p.match(/\b(?:lowered|raised|revised|reduced|increased|relaxed|changed|amended|updated|corrected|set)\s+(?:it\s+)?to\s+(\d+(?:\.\d+)?)/i);
         const v = moved ? parseFloat(moved[moved.length - 1]) : n.v;
-        const op = comparatorFor(HAS_OP.test(opSrc) ? opSrc.replace(/from\s+\d+(?:\.\d+)?\s*%?\s*to/i, "") : c, 0, defOp);
+        let op = comparatorFor(HAS_OP.test(opSrc) ? opSrc.replace(/from\s+\d+(?:\.\d+)?\s*%?\s*to/i, "") : c, 0, defOp);
+        if (NEG_ELIG.test(c) && HAS_OP.test(opSrc)) op = invert(op);
         add(attr, op, v, c);
         return;
       }
@@ -160,8 +163,9 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
       const history = (RX.backlogHistory.test(p) || /\b(ever|even if (?:since )?cleared|at any (?:time|point)|in the past|including cleared|cleared or not)\b/i.test(c)) && !/\b(active|current|live|pending|standing|outstanding|uncleared)\b/i.test(p);
       const attr: Attr = history ? "backlog_history" : "backlogs";
       if (/\b(no|zero|nil|without|free of|clear of|not (?:have|carry) any|none)\b[^.,]{0,40}\b(backlogs?|arrears?|atkt|kt|back[- ]?papers?)/i.test(p) || /\b(backlogs?|arrears?)\b[^.]{0,25}\b(not (?:allowed|permitted|accepted)|disqualif\w*|must be (?:zero|nil|cleared|none)|should be (?:zero|nil|cleared|none)|: ?(?:0|nil|none|zero))\b/i.test(p) || /\ball (?:backlogs?|arrears?) (?:must|should) (?:be )?cleared\b/i.test(p) || /\bany (?:backlog|arrear)\b[^.]{0,40}\bdisqualif/i.test(c)) { add(attr, "<=", 0, c); continue; }
+      if (/\b(with|having|carrying|who have|who has)\s+(?:any\s+)?(?:live|active|pending|standing|current|outstanding)?\s*(?:backlogs?|arrears?|kts?|atkts?)\b/i.test(p) && NEG_ELIG.test(c) && !/\d/.test(p.replace(/\b(?:kt|atkt)s?\b/gi, ""))) { add(attr, "<=", 0, c); continue; }
       const n = pickNum(p, 0, (x) => !x.pct && Number.isInteger(x.v) && x.v <= 20);
-      if (n) { let op = comparatorFor(p, 0, "<="); if (op === ">=" || op === ">") op = "<="; add(attr, op, n.v, c); continue; }
+      if (n) { let op = comparatorFor(p, 0, "<="); if (NEG_ELIG.test(c) && HAS_OP.test(p)) op = invert(op); else if (op === ">=" || op === ">") op = "<="; add(attr, op, n.v, c); continue; }
       const w = p.match(/\b(one|two|three|four|five)\b/i);
       if (w && REQ_RX.test(c)) { let op = comparatorFor(p, 0, "<="); if (op === ">=" || op === ">") op = "<="; add(attr, op, WORDNUM[w[1].toLowerCase()], c); }
     }
@@ -191,7 +195,7 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
       if (neg) { const lpa = c.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?|l\.p\.a)/i); add("placed", "false", false, c, lpa ? parseFloat(lpa[1]) : undefined); }
     }
     // gap
-    if (RX.gap.test(c)) { const zero = /\b(no|zero|nil|without)\b[^.]{0,25}gap/i.test(c); const n = pickNum(c, 0, (x) => x.v <= 10); if (zero) add("gap", "<=", 0, c); else if (n) add("gap", comparatorFor(c, 0, "<="), n.v, c); }
+    if (RX.gap.test(c)) { const zero = /\b(no|zero|nil|without)\b[^.]{0,25}gap/i.test(c) && !NEG_ELIG.test(c); const n = pickNum(c, 0, (x) => x.v <= 10); if (zero) add("gap", "<=", 0, c); else if (n) { let op = comparatorFor(c, 0, "<="); if (NEG_ELIG.test(c)) op = invert(op); add("gap", op, n.v, c); } else if (NEG_ELIG.test(c)) add("gap", "<=", 0, c); }
     if (RX.disciplinary.test(c) && (REQ_RX.test(c) || /\bno\b/i.test(c))) add("disciplinary", "false", false, c);
     if (RX.dues.test(c) && (REQ_RX.test(c) || /\bno\b/i.test(c))) add("dues", "false", false, c);
     if (RX.registered.test(c) && REQ_RX.test(c)) add("registered", "true", true, c);
@@ -210,6 +214,10 @@ function correctedNumber(c: string, nums: Num[]): Num | undefined {
   if (io) return { v: parseFloat(io[1]), i: io.index ?? 0, raw: io[1], pct: false };
   const sr = c.match(/(?:should (?:read|be)|correct(?:ed)? (?:value|figure|cgpa|count|number)?\s*(?:is|=|:)?|revised to|updated to|amended to|changed to|corrected to|now (?:reads|stands at|is)|actual (?:value|cgpa|count)?\s*(?:is|=|:)?)\s*(?:as\s+)?(\d+(?:\.\d+)?)/i);
   if (sr) return { v: parseFloat(sr[1]), i: sr.index ?? 0, raw: sr[1], pct: false };
+  const cf = c.match(/\bcorrect(?:ed)? (?:figure|value|percentage|cgpa|marks?|count|number|grade)\b[^.]{0,50}?\b(?:is|reads|=|:)\s*(\d+(?:\.\d+)?)/i);
+  if (cf) return { v: parseFloat(cf[1]), i: cf.index ?? 0, raw: cf[1], pct: false };
+  const ea = c.match(/\b(?:entered|recorded|shown|printed|mentioned|listed|captured|uploaded)\s+as\s+(\d+(?:\.\d+)?)/i);
+  if (ea && nums.length >= 2) { const o = nums.find((n) => n.v !== parseFloat(ea[1])); if (o) return o; }
   const wrong = c.match(/(\d+(?:\.\d+)?)[^.]{0,30}\b(wrong(?:ly)?|incorrect(?:ly)?|erroneous(?:ly)?|mistaken(?:ly)?|typo|clerical error)\b/i);
   if (wrong && nums.length >= 2) return nums.find((n) => n.v !== parseFloat(wrong[1]));
   return undefined;
@@ -217,7 +225,7 @@ function correctedNumber(c: string, nums: Num[]): Num | undefined {
 
 export function factsFromRecord(doc: Doc, isCorrection: boolean): Fact[] {
   const out: Fact[] = [];
-  const text = wordsToNumbers(doc.title + ". " + doc.text);
+  const text = wordsToNumbers(doc.title + ". " + doc.text).replace(/\s*\|\s*/g, ": ");
   const add = (attr: Attr, value: Fact["value"], c: string) => { const i = out.findIndex((f) => f.attr === attr); const f = { attr, value, docId: doc.id, text: c }; if (i < 0) out.push(f); else if (isCorrection) out[i] = f; };
   let lastNumAttr: Attr | null = null;
   for (const c of splitClauses(text)) {

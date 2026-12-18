@@ -89,6 +89,7 @@ function mentionsCompanyContext(d: Doc, n: string): boolean {
   return new RegExp("\\b" + e + "\\b[^.]{0,30}\\b(drive|recruit|hiring|offer|placement|interview|company|ltd|pvt|technologies|labs)\\b", "i").test(d.full) || new RegExp("\\b(drive|offer|placed|interview)\\b[^.]{0,20}\\b" + e + "\\b", "i").test(d.full);
 }
 
+const SOFT = new Set<Attr>(["batch", "placed", "disciplinary", "dues", "registered", "gap"]);
 export interface SolveOptions { ignoreAuthority?: boolean }
 export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   const { docs, question } = input;
@@ -126,7 +127,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     if (/\b(is|does|can|should|will|would|has|may|was)\s+$/.test(before)) drive -= 3;
     return drive;
   };
-  const scored = runs.map((r) => ({ r, s: scoreRun(r) }));
+  const scored = runs.map((r) => ({ r, s: scoreRun(r) })).filter((x) => !(q.slice(Math.max(0, x.r.start - 1), x.r.start) === "(" && q.slice(x.r.end, x.r.end + 1) === ")"));
   const studentRun = [...scored].sort((a, b) => a.s - b.s)[0];
   const studentTokens = studentRun && studentRun.s < 2 ? studentRun.r.words.filter((w) => !/^(Technologies|Tech|Labs|Systems|Solutions|Software|Corp|Inc|Ltd|Pvt)$/.test(w)) : [];
   const driveTokens = scored.filter((x) => x !== studentRun && x.s >= 0).flatMap((x) => x.r.words.slice(0, 1));
@@ -220,6 +221,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     if (pf.status === "missing" && attr === "twelfth") { const alt = pickFacts("diploma"); if (alt.status !== "missing") pf = alt; }
     const rule = describe(cr);
     const base = { attr, label: ATTR_LABEL[attr], rule, policyId: cr.docId };
+    if (pf.status === "missing" && SOFT.has(attr)) { results.push({ ...base, status: "met", value: "no record says otherwise", factIds: [], note: "Nothing in the packet shows this rule is broken." }); continue; }
     if (pf.status === "missing") { results.push({ ...base, status: "missing", factIds: [], note: "No official record gives this." }); continue; }
     if (pf.status === "conflict") {
       const evals = pf.facts.map((f) => evaluate(cr, f.value, f.extra));
@@ -257,14 +259,15 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     decision = "insufficient_info";
     // the smallest set that shows the gap: the policy, what IS proven, and both sides of any conflict
     const conflicts = open.filter((r) => r.status === "conflict");
-    const met = results.filter((r) => r.status === "met");
+    const met = results.filter((r) => r.status === "met" && r.factIds.length);
     evidence = [...new Set([...open.map((r) => r.policyId), ...met.map((r) => r.policyId)])];
     evidence.push(...conflicts.flatMap((r) => r.factIds));
     evidence.push(...open.filter((r) => r.status === "missing").flatMap((r) => r.factIds));
     evidence.push(...met.flatMap((r) => r.factIds));
   } else {
     decision = "eligible";
-    evidence = [...new Set(results.map((r) => r.policyId)), ...new Set(results.flatMap((r) => r.factIds))];
+    const proven = results.filter((r) => r.factIds.length);
+    evidence = [...new Set((proven.length ? proven : results).map((r) => r.policyId)), ...new Set(results.flatMap((r) => r.factIds))];
   }
   evidence = [...new Set(evidence)].filter((id) => docs.some((d) => d.id === id)).slice(0, 5);
   if (!evidence.length && docs.length) evidence = [(governing[0] ?? pool[0] ?? docs[0]).id];
