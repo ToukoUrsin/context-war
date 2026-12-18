@@ -300,6 +300,8 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     evidence.push(...met.flatMap((r) => r.factIds));
   } else {
     decision = "eligible";
+    // scope rules (degree programme, batch given in brackets) that pass are not cited
+    for (const r of results) if (r.status === "met" && (r.attr === "degree" || r.attr === "lateral" || (r.attr === "batch" && criteria.get("batch")?.soft === true))) r.factIds = [];
     const proven = results.filter((r) => r.factIds.length);
     evidence = [...new Set((proven.length ? proven : results).flatMap((r) => [r.policyId, ...(r.alsoPolicy ? [r.alsoPolicy] : [])])), ...new Set(results.flatMap((r) => r.factIds))];
   }
