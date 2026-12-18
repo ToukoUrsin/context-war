@@ -35,7 +35,7 @@ const RX = {
   diploma: /\bdiploma\b/i,
   batch: /\b(batch|graduat\w*|pass(?:ing)?[- ]?out|passout|year of (?:passing|graduation|completion)|class of|completing (?:in|by)|degree completion|final[- ]year students?)\b/i,
   branch: /\b(branch(?:es)?|department|dept\.?|stream|discipline|specialization|specialisation|programme|program|degree)\b/i,
-  placed: /\b(holding (?:an? )?(?:[\w-]+ )?(?:offer|job)|already placed|placed students?|is placed|was placed|been placed|got placed|placed (?:at|with|in)|holding an? (?:offer|job)|holds an? (?:offer|job)|has an? (?:offer|job)|accepted an? (?:offer|job)|offer letter|one (?:student|candidate),? one (?:offer|job)|one[- ]offer|unplaced|not (?:yet )?placed|no (?:job )?offers?|existing offer|prior offer|signed an? offer|joining letter)\b/i,
+  placed: /\b((?:hold|holds|holding|has|have|having|accepted|with)\s+(?:an?\s+)?(?:[\w-]+\s+){0,2}(?:offer|job)s?|already placed|placed students?|is placed|was placed|been placed|got placed|placed (?:at|with|in)|holding an? (?:offer|job)|holds an? (?:offer|job)|has an? (?:offer|job)|accepted an? (?:offer|job)|offer letter|one (?:student|candidate),? one (?:offer|job)|one[- ]offer|unplaced|not (?:yet )?placed|no (?:job )?offers?|existing offer|prior offer|signed an? offer|joining letter)\b/i,
   gap: /\b(gap (?:year|years|in (?:studies|education|academics))|year gap|education(?:al)? gap|academic gap|break in (?:studies|education)|years? of gap)\b/i,
   disciplinary: /\b(disciplinary|misconduct|suspen\w*|debarred|malpractice|ragging|show[- ]cause)\b/i,
   dues: /\b(fee dues|fees? (?:due|pending|unpaid|outstanding)|no[- ]dues|dues (?:pending|outstanding|cleared)|pending dues|outstanding (?:fees?|dues))\b/i,
@@ -78,7 +78,7 @@ export function branchesIn(s: string): string[] {
 interface Num { v: number; i: number; raw: string; pct: boolean; }
 function numbersIn(s: string): Num[] {
   const out: Num[] = [];
-  const rx = /(?<![\w./-])(\d{1,4}(?:\.\d+)?)(\s*%|\s*percent\b|\s*per cent\b)?(?:\s*\/\s*(10|100|4)(?:\.0+)?)?/g;
+  const rx = /(?<![\w./-])(\d{1,4}(?:\.\d+)?)(?![A-Za-z]{1,4}\d)(?![\d])(\s*%|\s*percent\b|\s*per cent\b)?(?:\s*\/\s*(10|100|4)(?:\.0+)?)?/g;
   let m: RegExpExecArray | null;
   while ((m = rx.exec(s))) out.push({ v: parseFloat(m[1]), i: m.index, raw: m[0], pct: !!m[2] || m[3] === "100" });
   return out;
@@ -140,8 +140,10 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
         if (!n && pi > 0) { n = pickNum(parts[pi - 1], 0, ok, PCT_ATTRS.has(attr)); opSrc = parts[pi - 1]; }   // "60% in Class 10 and Class 12"
         if (!n && pi + 1 < parts.length && !parts[pi + 1].match(RX.cgpa) ) { n = pickNum(parts[pi + 1], 0, ok, PCT_ATTRS.has(attr)); opSrc = parts[pi + 1]; }
         if (!n) continue;
-        const op = comparatorFor(HAS_OP.test(opSrc) ? opSrc : c, 0, defOp);
-        add(attr, op, n.v, c);
+        const moved = p.match(/\bfrom\s+(\d+(?:\.\d+)?)\s*%?\s*to\s+(\d+(?:\.\d+)?)/i) || p.match(/\b(?:lowered|raised|revised|reduced|increased|relaxed|changed|amended|updated|corrected|set)\s+(?:it\s+)?to\s+(\d+(?:\.\d+)?)/i);
+        const v = moved ? parseFloat(moved[moved.length - 1]) : n.v;
+        const op = comparatorFor(HAS_OP.test(opSrc) ? opSrc.replace(/from\s+\d+(?:\.\d+)?\s*%?\s*to/i, "") : c, 0, defOp);
+        add(attr, op, v, c);
         return;
       }
     };
@@ -226,7 +228,9 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean): Fact[] {
       const kwi = mc.index ?? 0;
       let pickN: Num | undefined = isCorrection || /\b(correct|revis|amend|updat|chang|instead|wrong|error)\w*/i.test(c) ? correctedNumber(c, nums) : undefined;
       if (!pickN) pickN = pickNum(c, kwi, (n) => !n.pct && n.v > 0 && n.v <= 10);
-      if (pickN && pickN.v <= 10) add("cgpa", pickN.v, c);
+      const voided = /\b(withdrawn|cancel+ed|void|null and void|withheld|invalid(?:ated)?|retracted|rescinded|annulled|on hold)\b/i.test(c) && !/\b(to|now|revised to|corrected to|should read)\s+\d/i.test(c);
+      if (voided && (isCorrection || /\bofficial\b/i.test(c))) add("cgpa", "unknown", c);
+      else if (pickN && pickN.v <= 10) add("cgpa", pickN.v, c);
       else if (pendingWord.test(c)) add("cgpa", "unknown", c);
     }
     // backlogs: active count and history (a cleared backlog is history, not active)

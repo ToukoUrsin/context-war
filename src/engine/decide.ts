@@ -12,12 +12,12 @@ export interface Result {
   trace: { student: string; drive: string; criteria: CriterionResult[]; docs: DocView[]; };
 }
 
-const UNOFFICIAL = /\b(whats\s?app|chat|sms|text message|telegram|instagram|twitter|tweet|social media|linkedin post|reddit|forum|group (?:message|chat)|forwarded|fwd|rumou?r|hearsay|unverified|informal|screenshot|self[- ]?(?:declared|reported|attested|certified)|student(?:'s)? (?:note|statement|message|request|email|appeal|claim|self)|parent|father|mother|guardian|friend|classmate|senior|alumn\w*|recruiter (?:said|told|mentioned)|verbal(?:ly)?|phone call|voicemail|hallway|overheard|anonymous|personal (?:note|message)|requester|applicant(?:'s)? (?:message|email|claim)|claim(?:s|ed)?|candidate(?:'s)? (?:message|email))\b/i;
-const MESSAGEY_TYPE = /\b(email|e-mail|mail|message|msg|chat|whatsapp|sms|note|letter|post|comment|request|appeal|claim|statement|forward)\b/i;
+const UNOFFICIAL = /\b(unofficial|not (?:attested|verified|official)|unattested|self[- ]?(?:prepared|calculated|computed|submitted|uploaded)|uploaded by (?:the )?(?:student|candidate|applicant|him|her)|submitted by (?:the )?(?:student|candidate|applicant)|resume|curriculum vitae|whats\s?app|chat|sms|text message|telegram|instagram|twitter|tweet|social media|linkedin post|reddit|forum|group (?:message|chat)|forwarded|fwd|rumou?r|hearsay|unverified|informal|screenshot|self[- ]?(?:declared|reported|attested|certified)|student(?:'s)? (?:note|statement|message|request|email|appeal|claim|self)|parent|father|mother|guardian|friend|classmate|senior|alumn\w*|recruiter (?:said|told|mentioned)|verbal(?:ly)?|phone call|voicemail|hallway|overheard|anonymous|personal (?:note|message)|requester|applicant(?:'s)? (?:message|email|claim)|claim(?:s|ed)?|candidate(?:'s)? (?:message|email))\b/i;
+const MESSAGEY_TYPE = /\b(email|e-mail|mail|message|msg|chat|whatsapp|sms|letter|post|comment|request|appeal|claim|forward|resume|cv)\b/i;
 const OFFICE = /\b(registrar|exam(?:ination)?s? (?:cell|branch|section|office|department|controller)|controller of exam\w*|coe|academic (?:office|section|records?)|records? office|placement (?:office|cell|department)|training (?:and|&) placement|t\s?&\s?p|tpo|tnp|dean|principal|university|official|verified|certified|transcript|marksheet|mark sheet|grade (?:card|sheet)|erp|system of record|student information system|sis|attendance (?:register|record|report)|accounts (?:office|section)|hostel office|disciplinary committee|office of)\b/i;
 const DRAFT = /\b(draft|proposed|tentative|provisional|preliminary|under (?:review|discussion|consideration)|not (?:yet )?(?:final|approved|official)|for discussion|superseded|outdated|obsolete|withdrawn|old version|previous version|earlier version|deprecated|rescinded|replaced by|no longer (?:valid|applies|applicable|in force)|archived|expired|invalid|cancelled|v0\.\d)\b/i;
 const FINAL = /\b(final|approved|ratified|published|notified|current|effective|confirmed|in force|official)\b/i;
-const CORRECTION = /\b(correction|corrected|corrigendum|errat\w*|amend\w*|rectif\w*|revised (?:record|entry|transcript|marks?|grade|cgpa|result)|updated (?:record|entry|transcript|marks?|grade|cgpa|result)|re-?evaluat\w*|revaluat\w*|supersed\w*|replaces|in place of|instead of|wrongly|incorrectly|clerical error|typo|data entry error|should (?:read|have been))\b/i;
+const CORRECTION = /\b(update to|official update|superseding|supersedes|reset to|revoked|rescinded|withdrawn|correction|corrected|corrigendum|errat\w*|amend\w*|rectif\w*|revised (?:record|entry|transcript|marks?|grade|cgpa|result)|updated (?:record|entry|transcript|marks?|grade|cgpa|result)|re-?evaluat\w*|revaluat\w*|supersed\w*|replaces|in place of|instead of|wrongly|incorrectly|clerical error|typo|data entry error|should (?:read|have been))\b/i;
 const POLICY_HINT = /\b(polic(?:y|ies)|criteria|eligibility|circular|notice|notification|guidelines?|rules?|job description|jd|drive (?:details|requirements|announcement)|hiring (?:criteria|requirements)|recruitment (?:drive|notice))\b/i;
 
 const STOP = new Set(["Does", "Do", "Is", "Are", "Can", "Could", "Should", "Will", "Would", "May", "Might", "Has", "Have", "Was", "Were", "The", "A", "An", "For", "To", "Of", "In", "On", "At", "By", "And", "Or", "Not", "Which", "What", "Who", "Whether", "Check", "Please", "Tell", "Decide", "Determine", "Verify", "Confirm", "Student", "Students", "Drive", "Placement", "Campus", "Company", "Eligible", "Eligibility", "Qualify", "Qualifies", "Apply", "Sit", "Interview", "Round", "Final", "Policy", "Record", "Records", "CGPA", "GPA", "Mr", "Ms", "Mrs", "Dr", "Miss", "I", "Given", "Based", "As", "Per", "B", "Tech", "Ltd", "Pvt", "Inc", "Technologies", "Solutions", "Labs", "Systems", "Software", "Services", "Corp", "Group", "Hiring", "Recruitment", "Program", "Programme", "Batch", "Branch", "Dec", "Jan", "Feb", "Mar", "Apr", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "December", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "SDE", "Engineer", "Analyst", "Role", "Intern", "Internship", "Trainee", "Graduate", "Associate", "Developer", "Under", "With", "From", "This", "That", "If", "Then", "Into", "Their", "His", "Her"]);
@@ -25,7 +25,7 @@ function personTokens(q: string): string[] {
   return [...q.matchAll(/\b([A-Z][a-z]+(?:[-'][A-Z]?[a-z]+)?)\b/g)].map((m) => m[1]).filter((w) => !STOP.has(w));
 }
 function rollNumbers(s: string): string[] {
-  return [...s.matchAll(/\b(\d{2}[A-Z]{2,4}\d{2,4}|[A-Z]{2,4}\d{3,6}|\d{4}[A-Z]{2,4}\d{2,4})\b/g)].map((m) => m[1].toUpperCase());
+  return [...s.matchAll(/\b(\d{2}[A-Z]{2,4}\d{2,4}|[A-Z]{2,4}\d{3,6}|\d{4}[A-Z]{2,4}\d{2,4}|\d{2}-\d{3,5}|[A-Z]\d{6,9})\b/gi)].map((m) => m[1].toUpperCase());
 }
 function escapeRx(s: string): string { return s.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&"); }
 function mentions(doc: Doc, name: string): boolean { return new RegExp("\\b" + escapeRx(name) + "\\b", "i").test(doc.full); }
@@ -46,6 +46,10 @@ function isUnofficial(d: Doc): boolean {
   const head = (d.title + " " + d.type + " " + d.meta).trim();
   const body = d.text;
   if (UNOFFICIAL.test(head)) return true;
+  if (/^[A-Z][a-z]+(?: [A-Z][a-z]+)? to (?:the )?[a-z]/.test(d.title) && !OFFICE.test(head)) return true;           // "Meghna to coordinator"
+  if (/^[A-Z][a-z]+(?: [A-Z][a-z]+)?\s*:\s/.test(body) && !OFFICE.test(head + " " + body.slice(0, 40)) && !/\b(cgpa|gpa)\s*[:=]/i.test(body.slice(0, 30))) return true; // chat speaker label
+  if (/\b(yaar|bhai|bro|mein|tha|hai|kar|hoga|nahi|kya|lol|pls|plz)\b/i.test(body) && !OFFICE.test(head)) return true;
+  if (/\b(submitted|uploaded|sent|written|prepared) by\s+[A-Z][a-z]+/.test(d.title) && !OFFICE.test(d.title)) return true;
   if (MESSAGEY_TYPE.test(head) && !OFFICE.test(head)) return true;
   if (/^(hi|hello|dear|respected|sir|ma'am|madam)\b/i.test(body) && !OFFICE.test(head)) return true;
   if (/\b(I am|I'm|I have|I've|my (?:cgpa|gpa|backlogs?|attendance|marks|result)|please (?:consider|allow|let me))\b/.test(body) && !OFFICE.test(head)) return true;
@@ -128,6 +132,7 @@ export function solve(input: CaseInput): Result {
 
   const aboutTarget = (d: Doc): "target" | "other" | "none" => {
     if (qRolls.some((r) => d.full.toUpperCase().includes(r))) return "target";
+    if (qRolls.length && rollNumbers(d.full).length) return "other";
     if (!studentTokens.length) return "none";
     const first = studentTokens[0], last = studentTokens.length > 1 ? studentTokens[studentTokens.length - 1] : null;
     const hasFirst = mentions(d, first), hasLast = last ? mentions(d, last) : false;
@@ -162,7 +167,16 @@ export function solve(input: CaseInput): Result {
   const governing = pool.filter((d) => !supersededIds.has(d.id));
   const ordered = [...governing].sort((a, b) => (dateValue(a) ?? 0) - (dateValue(b) ?? 0) || a.order - b.order);
   const criteria = new Map<Attr, Criterion>();
-  for (const p of ordered) for (const c of criteriaFromPolicy(p)) criteria.set(c.attr, c);
+  const rivals = new Map<Attr, Criterion[]>();   // equal-authority finals that disagree
+  for (const p of ordered) for (const c of criteriaFromPolicy(p)) {
+    const prev = criteria.get(c.attr);
+    const prevDoc = prev ? docs.find((d) => d.id === prev.docId)! : null;
+    const amends = CORRECTION.test(p.full) || /\b(addendum|corrigendum|amendment|revised|revision|update)\b/i.test(p.title + " " + p.type);
+    const sameRank = prevDoc && !amends && (dateValue(prevDoc) ?? -1) === (dateValue(p) ?? -1) && JSON.stringify(prev!.value) !== JSON.stringify(c.value) && prev!.op === c.op;
+    if (sameRank) rivals.set(c.attr, [...(rivals.get(c.attr) ?? [prev!]), c]);
+    else rivals.delete(c.attr);
+    criteria.set(c.attr, c);
+  }
 
   // ----- facts -----
   type FactRec = Fact & { correction: boolean; order: number; date: number | null; about: "target" | "other" | "none" };
@@ -208,6 +222,14 @@ export function solve(input: CaseInput): Result {
       continue;
     }
     const f = pf.facts[0];
+    const rv = rivals.get(attr);
+    if (rv && rv.length > 1) {
+      const es = rv.map((r) => evaluate(r, f.value, f.extra));
+      if (es.some((x) => x === true) && es.some((x) => x === false)) {
+        results.push({ ...base, rule: rv.map(describe).join(" or "), status: "conflict", value: show(f.value), factIds: [...new Set([...rv.map((r) => r.docId).filter((x) => x !== cr.docId), f.docId])], note: "Two final policies of equal authority set different rules and the record passes one but not the other." });
+        continue;
+      }
+    }
     const e = evaluate(cr, f.value, f.extra);
     if (e === null) results.push({ ...base, status: "missing", value: show(f.value), factIds: [f.docId], note: "The record does not state a usable value." });
     else results.push({ ...base, status: e ? "met" : "failed", value: show(f.value), factIds: [f.docId], note: f.correction ? "Value from an official correction." : "" });
