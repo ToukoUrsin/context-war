@@ -48,7 +48,7 @@ function isUnofficial(d: Doc): boolean {
   const head = (d.title + " " + d.type + " " + d.meta).trim();
   const body = d.text;
   if (UNOFFICIAL.test(head)) return true;
-  if (/^[A-Z][a-z]+(?: [A-Z][a-z]+)? to (?:the )?[a-z]/.test(d.title) && !OFFICE.test(head)) return true;           // "Meghna to coordinator"
+  if (/^[A-Z][a-z]+(?: [A-Z][a-z]+)? to (?:the )?[a-z]/.test(d.title) && !/^(Addendum|Amendment|Correction|Corrigendum|Update|Notice|Reply|Response|Circular|Changes?|Revision|Appendix|Annexure|Supplement|Erratum|Errata|Modification|Clarification|Extension|Change)\b/i.test(d.title) && !OFFICE.test(head)) return true;           // "Meghna to coordinator"
   if (/^[A-Z][a-z]+(?: [A-Z][a-z]+)?\s*:\s/.test(body) && !OFFICE.test(head + " " + body.slice(0, 40)) && /(\bI\b|\bme\b|\bmy\b|\byou\b|\bbro\b|\byaar\b|\?|!|\blol\b|\bhai\b|\bna\b)/.test(body.slice(0, 120)) && !POLICY_HINT.test(head)) return true; // chat speaker label
   if (/\b(yaar|bhai|bro|mein|tha|hai|kar|hoga|nahi|kya|lol|pls|plz)\b/i.test(body) && !OFFICE.test(head)) return true;
   if (/\b(submitted|uploaded|sent|written|prepared) by\s+[A-Z][a-z]+/.test(d.title) && !OFFICE.test(d.title)) return true;
@@ -101,7 +101,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   const { docs, question } = input;
   let q = question || "";
   // a lower-case question ("is arjun nair eligible for quantiva?"): restore capitals from the packet
-  if (!/[A-Z]/.test(q.replace(/^\s*\w/, ""))) {
+  if (!/[A-Z][a-z]/.test(q.replace(/^\s*\w/, "").replace(/\b\w*\d\w*\b/g, ""))) {
     const caps = new Map<string, string>();
     for (const d of docs) for (const m of d.full.matchAll(/\b([A-Z][a-z]+)\b/g)) caps.set(m[1].toLowerCase(), m[1]);
     q = q.replace(/\b([a-z]+)\b/g, (w) => (caps.has(w) && !STOP.has(caps.get(w)!) && w.length > 2 ? caps.get(w)! : w));

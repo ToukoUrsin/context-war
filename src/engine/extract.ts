@@ -45,7 +45,7 @@ const RX = {
   placed: /\b(offer (?:accepted|letter issued|received|confirmed)|accepted the offer|status\s*:?\s*placed|(?:hold|holds|holding|has|have|having|accepted|with)\s+(?:an?\s+)?(?:[\w-]+\s+){0,2}(?:offer|job)s?|already placed|placed students?|is placed|was placed|been placed|got placed|placed (?:at|with|in)|holding an? (?:offer|job)|holds an? (?:offer|job)|has an? (?:offer|job)|accepted an? (?:offer|job)|offer letter|one (?:student|candidate),? one (?:offer|job)|one[- ]offer|unplaced|not (?:yet )?placed|no (?:job )?offers?|existing offer|prior offer|signed an? offer|joining letter)\b/i,
   gap: /\b(gap (?:year|years|in (?:studies|education|academics))|year gap|education(?:al)? gap|academic gap|break in (?:studies|education)|years? of gap)\b/i,
   disciplinary: /\b(disciplinary|misconduct|suspen\w*|debarred|malpractice|ragging|show[- ]cause)\b/i,
-  dues: /\b(fee dues|fees? (?:due|pending|unpaid|outstanding)|no[- ]dues|dues (?:pending|outstanding|cleared)|pending dues|outstanding (?:fees?|dues))\b/i,
+  dues: /\b(pending (?:\w+ )?fees?|(?:\w+ )?fees? of rs\.?|dues statement|no-dues certificate|fee dues|fees? (?:due|pending|unpaid|outstanding)|no[- ]dues|dues (?:pending|outstanding|cleared)|pending dues|outstanding (?:fees?|dues))\b/i,
   registered: /\b(registered (?:on|with|for|in) (?:the )?(?:placement|portal|drive|t&p|tpo|campus)|placement registration|registration (?:status|form|for placements?)|opted (?:in|out)|not registered|unregistered|has registered|is registered)\b/i,
 };
 
@@ -218,7 +218,8 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
     // already placed / offer rules
     if (RX.placed.test(c) || /\bholding (?:an? )?(?:[\w-]+ )?(?:offer|job)\b|\b(?:one|1) (?:student|candidate),? (?:one|1)\b|\bdream\b|\balready hold\b/i.test(c)) {
       const neg = /\b(not|no|ineligible|cannot|can't|barred|excluded|only unplaced|unplaced only|disqualif\w*|unplaced)\b/i.test(c);
-      const ratio = c.match(/\bat least\s*(\d+(?:\.\d+)?)\s*(?:x|times)\b/i) || c.match(/(\d+(?:\.\d+)?)\s*(?:x|times)\s+(?:their|the|his|her)\s+(?:accepted |current |existing )?(?:offer|ctc|package)/i);
+      const cw = c.replace(/\b(double|twice)\b/gi, "2 times").replace(/\b(triple|thrice)\b/gi, "3 times");
+      const ratio = cw.match(/\bat least\s*(\d+(?:\.\d+)?)\s*(?:x|times)\b/i) || cw.match(/(\d+(?:\.\d+)?)\s*(?:x|times)\s+(?:their|the|his|her)\s+(?:accepted |current |existing )?(?:offer|ctc|package)/i);
       if (ratio) { const ctc = c.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?)/i) || text.match(/\bctc\s*(?:of\s*)?(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?)/i) || text.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?)/i); add("placed", "false", false, c); const cr = out.find((x) => x.attr === "placed")!; cr.ratio = parseFloat(ratio[1]); if (ctc) cr.ctc = parseFloat(ctc[1]); }
       else if (neg) { const lpa = c.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?|l\.p\.a)/i); add("placed", "false", false, c, lpa ? parseFloat(lpa[1]) : undefined); }
     }
@@ -355,7 +356,7 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean): Fact[] {
 
 export function evaluate(cr: Criterion, v: Fact["value"], extra?: number): boolean | null {
   if (v === "unknown") return null;
-  if (cr.attr === "placed" && v === true && cr.ratio != null && cr.ctc != null && extra != null) return cr.ctc >= cr.ratio * extra - 1e-9;
+  if (cr.attr === "placed" && v === true && cr.ratio != null && cr.ctc != null) return extra != null ? cr.ctc >= cr.ratio * extra - 1e-9 : null;
   if (cr.attr === "placed" && v === true && cr.extra != null && extra != null) return extra < cr.extra;
   switch (cr.op) {
     case ">=": return typeof v === "number" ? v >= (cr.value as number) - 1e-9 : null;
