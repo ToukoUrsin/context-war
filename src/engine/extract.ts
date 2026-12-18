@@ -10,7 +10,12 @@ export function wordsToNumbers(s: string): string {
 }
 
 export function splitClauses(text: string): string[] {
-  // split on sentence ends (not decimals), semicolons, bullets, newlines
+  // split on sentence ends (not decimals or abbreviations), semicolons, bullets, newlines
+  text = text
+    .replace(/\b([BM])\.\s?(E|Tech|Sc|Com|A|S|Des|Arch|Pharm|Ed|C\.A)\.?(?=[\s,/)(]|$)/g, "$1$2")
+    .replace(/\b(No|Ref|Dr|Mr|Ms|Mrs|St|Govt|Dept|vs|approx|Sr|Jr|Prof|Rs|Reg|Sl|Sec|Sem|Std|viz|etc)\.(?=\s|\d)/gi, "$1")
+    .replace(/\b(e\.g|i\.e)\./gi, (m) => m.replace(/\./g, ""))
+    .replace(/\b([A-Z])\.(?=\s?[A-Z][a-z])/g, "$1");
   return text
     .replace(/(\d)\.(\d)/g, "$1\u0000$2")
     .split(/(?<=[.!?])\s+|[;\n\u2022]|\s+-\s+(?=[A-Z])/)
@@ -35,7 +40,7 @@ const RX = {
   diploma: /\bdiploma\b/i,
   batch: /\b(batch|graduat\w*|pass(?:ing)?[- ]?out|passout|year of (?:passing|graduation|completion)|class of|completing (?:in|by)|degree completion|final[- ]year students?)\b/i,
   branch: /\b(branch(?:es)?|department|dept\.?|stream|discipline|specialization|specialisation|programme|program|degree)\b/i,
-  placed: /\b((?:hold|holds|holding|has|have|having|accepted|with)\s+(?:an?\s+)?(?:[\w-]+\s+){0,2}(?:offer|job)s?|already placed|placed students?|is placed|was placed|been placed|got placed|placed (?:at|with|in)|holding an? (?:offer|job)|holds an? (?:offer|job)|has an? (?:offer|job)|accepted an? (?:offer|job)|offer letter|one (?:student|candidate),? one (?:offer|job)|one[- ]offer|unplaced|not (?:yet )?placed|no (?:job )?offers?|existing offer|prior offer|signed an? offer|joining letter)\b/i,
+  placed: /\b(offer (?:accepted|letter issued|received|confirmed)|accepted the offer|status\s*:?\s*placed|(?:hold|holds|holding|has|have|having|accepted|with)\s+(?:an?\s+)?(?:[\w-]+\s+){0,2}(?:offer|job)s?|already placed|placed students?|is placed|was placed|been placed|got placed|placed (?:at|with|in)|holding an? (?:offer|job)|holds an? (?:offer|job)|has an? (?:offer|job)|accepted an? (?:offer|job)|offer letter|one (?:student|candidate),? one (?:offer|job)|one[- ]offer|unplaced|not (?:yet )?placed|no (?:job )?offers?|existing offer|prior offer|signed an? offer|joining letter)\b/i,
   gap: /\b(gap (?:year|years|in (?:studies|education|academics))|year gap|education(?:al)? gap|academic gap|break in (?:studies|education)|years? of gap)\b/i,
   disciplinary: /\b(disciplinary|misconduct|suspen\w*|debarred|malpractice|ragging|show[- ]cause)\b/i,
   dues: /\b(fee dues|fees? (?:due|pending|unpaid|outstanding)|no[- ]dues|dues (?:pending|outstanding|cleared)|pending dues|outstanding (?:fees?|dues))\b/i,
@@ -232,7 +237,7 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean): Fact[] {
     const before = out.length;
     // a correction sentence with no attribute word ("It is corrected from 7.6 to 7.4") applies to the attribute just named
     if (lastNumAttr && !RX.cgpa.test(c) && !RX.attendance.test(c) && !RX.backlog.test(c) && !RX.tenth.test(c) && !RX.twelfth.test(c)) {
-      const mv = c.match(/\bfrom\s+(\d+(?:\.\d+)?)\s*%?\s*to\s+(\d+(?:\.\d+)?)/i) || c.match(/\b(?:corrected|revised|amended|changed|updated|reduced|increased)\s+to\s+(\d+(?:\.\d+)?)/i) || c.match(/\b(?:should (?:read|be)|correct (?:value|figure) is|now (?:reads|stands at|is))\s+(\d+(?:\.\d+)?)/i);
+      const mv = c.match(/\bfrom\s+(\d+(?:\.\d+)?)\s*%?\s*to\s+(\d+(?:\.\d+)?)/i) || c.match(/\b(?:corrected|revised|amended|changed|updated|reduced|increased)\s+to\s+(\d+(?:\.\d+)?)/i) || c.match(/\b(?:should (?:read|be)|correct (?:value|figure) is|now (?:reads|stands at|is))\s+(\d+(?:\.\d+)?)/i) || c.match(/\bcorrect(?:ed)? (?:figure|value|percentage|cgpa|marks?|count|number|grade)\b[^.]{0,50}?\b(?:is|reads|=|:)\s*(\d+(?:\.\d+)?)/i);
       if (mv) { const v = parseFloat(mv[mv.length - 1]); const i = out.findIndex((f) => f.attr === lastNumAttr); const f = { attr: lastNumAttr, value: v, docId: doc.id, text: c }; if (i < 0) out.push(f); else out[i] = f; continue; }
     }
     const pendingWord = /\b(pending|awaited|not (?:yet )?(?:available|declared|published|updated|received|released|provided|submitted|verified)|withheld|unknown|to be (?:confirmed|declared|updated|verified)|under (?:review|revaluation|re-?evaluation|verification)|missing|not on (?:file|record)|unavailable|tbd|tbc|n\/a)\b/i;
@@ -296,10 +301,14 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean): Fact[] {
     if (RX.batch.test(c) || /\bb\.?\s?tech\b|\bbatch\b/i.test(c)) {
       const range = c.match(/\b(20[1-4]\d)\s*[-\u2013/]\s*(20[1-4]\d|\d{2})\b/);
       if (range) { let end = range[2]; if (end.length === 2) end = "20" + end; add("batch", [end], c); }
-      else { const y = c.match(/\b(20[1-4]\d)\b/); if (y && RX.batch.test(c)) add("batch", [y[1]], c); }
+      else {
+        const near = c.match(/\b(?:batch|graduat\w*|pass(?:ing)?[- ]?out|passout|year of (?:passing|graduation|completion)|class of|graduate in|graduating in|completion)\b[^.;]{0,25}?\b(20[1-4]\d)\b/i) || c.match(/\b(20[1-4]\d)\s+(?:batch|graduat\w*|pass[- ]?out)/i);
+        if (near) add("batch", [near[1]], c);
+        else { const y = c.replace(/\b\d{1,2}[-/ ](?:\d{1,2}|[A-Za-z]{3,9})[-/ ](20\d\d)\b/g, "").match(/\b(20[1-4]\d)\b/); if (y && RX.batch.test(c)) add("batch", [y[1]], c); }
+      }
     }
     // branch
-    if (RX.branch.test(c) || /\b(b\.?\s?tech|b\.?\s?e\.?|student of|studying|enrolled in)\b/i.test(c)) { const br = branchesIn(c); if (br.length === 1) add("branch", br, c); }
+    if (RX.branch.test(c) || /\b(b\.?\s?tech|b\.?\s?e\.?|be|btech|student of|studying|enrolled in|enrolment|admitted|engineering)\b/i.test(c)) { const br = branchesIn(c.replace(/\b(engineering|technology)\b(?!\s*\()/gi, (w) => w)); if (br.length === 1) add("branch", br, c); else if (br.length === 2 && br.includes("ME") && /\bmech/i.test(c) === false) add("branch", br.filter((b) => b !== "ME"), c); }
     // placed
     if (RX.placed.test(c)) {
       if (/\b(unplaced|not (?:yet )?placed|no (?:job )?offers?|has not (?:received|accepted) any offer|without an? offer|not holding|does not hold|doesn't hold)\b/i.test(c)) add("placed", false, c);
