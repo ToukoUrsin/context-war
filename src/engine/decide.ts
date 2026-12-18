@@ -223,9 +223,9 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     if (pf.status === "missing") { results.push({ ...base, status: "missing", factIds: [], note: "No official record gives this." }); continue; }
     if (pf.status === "conflict") {
       const evals = pf.facts.map((f) => evaluate(cr, f.value, f.extra));
-      if (evals.every((e) => e === true)) results.push({ ...base, status: "met", value: show(pf.facts[0].value), factIds: [pf.facts[0].docId], note: "Records differ but all meet the rule." });
-      else if (evals.every((e) => e === false)) results.push({ ...base, status: "failed", value: show(pf.facts[0].value), factIds: [pf.facts[0].docId], note: "Records differ but none meets the rule." });
-      else results.push({ ...base, status: "conflict", value: pf.facts.map((f) => show(f.value)).join(" vs "), factIds: [...new Set(pf.facts.map((f) => f.docId))], note: "Official records of equal authority disagree and no correction settles it." });
+      if (evals.every((e) => e === true)) results.push({ ...base, status: "met", value: show(pf.facts[0].value, attr), factIds: [pf.facts[0].docId], note: "Records differ but all meet the rule." });
+      else if (evals.every((e) => e === false)) results.push({ ...base, status: "failed", value: show(pf.facts[0].value, attr), factIds: [pf.facts[0].docId], note: "Records differ but none meets the rule." });
+      else results.push({ ...base, status: "conflict", value: pf.facts.map((f) => show(f.value, attr)).join(" vs "), factIds: [...new Set(pf.facts.map((f) => f.docId))], note: "Official records of equal authority disagree and no correction settles it." });
       continue;
     }
     const f = pf.facts[0];
@@ -233,13 +233,13 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     if (rv && rv.length > 1) {
       const es = rv.map((r) => evaluate(r, f.value, f.extra));
       if (es.some((x) => x === true) && es.some((x) => x === false)) {
-        results.push({ ...base, rule: rv.map(describe).join(" or "), status: "conflict", value: show(f.value), factIds: [...new Set([...rv.map((r) => r.docId).filter((x) => x !== cr.docId), f.docId])], note: "Two final policies of equal authority set different rules and the record passes one but not the other." });
+        results.push({ ...base, rule: rv.map(describe).join(" or "), status: "conflict", value: show(f.value, attr), factIds: [...new Set([...rv.map((r) => r.docId).filter((x) => x !== cr.docId), f.docId])], note: "Two final policies of equal authority set different rules and the record passes one but not the other." });
         continue;
       }
     }
     const e = evaluate(cr, f.value, f.extra);
-    if (e === null) results.push({ ...base, status: "missing", value: show(f.value), factIds: [f.docId], note: "The record does not state a usable value." });
-    else results.push({ ...base, status: e ? "met" : "failed", value: show(f.value), factIds: [f.docId], note: f.correction ? "Value from an official correction." : "" });
+    if (e === null) results.push({ ...base, status: "missing", value: show(f.value, attr), factIds: [f.docId], note: "The record does not state a usable value." });
+    else results.push({ ...base, status: e ? "met" : "failed", value: show(f.value, attr), factIds: [f.docId], note: f.correction ? "Value from an official correction." : "" });
   }
 
   let decision: Result["decision"];
@@ -292,15 +292,30 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   return { case_id: input.caseId, decision, evidence, explanation: explain(decision, results, studentLabel, driveLabel, governing.length > 0), trace: { student: studentLabel, drive: driveLabel, criteria: results, docs: views } };
 }
 
-function show(v: Fact["value"]): string { return Array.isArray(v) ? v.join(", ") : typeof v === "boolean" ? (v ? "yes" : "no") : String(v); }
+function show(v: Fact["value"], attr?: Attr): string {
+  if (v === "unknown") return "not stated";
+  if (Array.isArray(v)) return v.join(", ");
+  if (typeof v === "boolean") {
+    if (attr === "placed") return v ? "already placed" : "not placed";
+    if (attr === "disciplinary") return v ? "disciplinary action on record" : "no disciplinary action";
+    if (attr === "dues") return v ? "dues pending" : "no dues";
+    if (attr === "registered") return v ? "registered" : "not registered";
+    return v ? "yes" : "no";
+  }
+  if (attr === "cgpa") return Number.isInteger(v) ? v.toFixed(1) : String(v);
+  if (attr === "backlogs" || attr === "backlog_history") return v === 0 ? "none" : String(v);
+  if (attr && ["attendance", "tenth", "twelfth", "diploma"].includes(attr)) return v + "%";
+  if (attr === "gap") return v + (v === 1 ? " year" : " years");
+  return String(v);
+}
 
 export function describe(c: Criterion): string {
   const L = ATTR_LABEL[c.attr];
   const pct = ["attendance", "tenth", "twelfth", "diploma"].includes(c.attr) ? "%" : "";
   switch (c.op) {
-    case ">=": return L + " at least " + c.value + pct;
+    case ">=": return L + " at least " + (c.attr === "cgpa" && Number.isInteger(c.value) ? (c.value as number).toFixed(1) : c.value) + pct;
     case ">": return L + " above " + c.value + pct;
-    case "<=": return c.value === 0 ? (c.attr === "backlogs" ? "No active backlogs" : c.attr === "backlog_history" ? "No backlog history" : c.attr === "gap" ? "No education gap" : L + " 0") : L + " at most " + c.value;
+    case "<=": return c.attr === "placed" ? L : c.value === 0 ? (c.attr === "backlogs" ? "No active backlogs" : c.attr === "backlog_history" ? "No backlog history" : c.attr === "gap" ? "No education gap" : L + " 0") : L + " at most " + c.value;
     case "<": return L + " below " + c.value + pct;
     case "==": return L + " equal to " + c.value;
     case "in": return L + ": " + (c.value as string[]).join(" / ");
@@ -312,10 +327,11 @@ export function describe(c: Criterion): string {
 function explain(dec: Result["decision"], rs: CriterionResult[], s: string, drive: string, hasPolicy: boolean): string {
   if (!hasPolicy) return "No final policy for " + drive + " is in the packet, so eligibility cannot be decided.";
   const f = rs.find((r) => r.status === "failed");
-  if (dec === "ineligible" && f) return s + " is not eligible. Rule: " + f.rule + ". Record shows " + f.value + ".";
-  if (dec === "eligible") return s + " meets every rule of the final policy: " + rs.map((r) => r.rule + " (" + r.value + ")").join("; ") + ".";
+  const lc = (t: string) => (/^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
+  if (dec === "ineligible" && f) return "Not eligible: the final policy (" + f.policyId + ") requires " + lc(f.rule) + ", and " + f.factIds.join(", ") + " shows " + f.value + ".";
+  if (dec === "eligible") return s + " meets all " + rs.length + " rule" + (rs.length > 1 ? "s" : "") + " of the final policy (" + [...new Set(rs.map((r) => r.policyId))].join(", ") + "), each proven by an official record.";
   const c = rs.find((r) => r.status === "conflict");
-  if (c) return "Cannot decide: official records disagree on " + c.label.toLowerCase() + " (" + c.value + ") and no correction settles it.";
+  if (c) return "Cannot decide: " + c.factIds.join(" and ") + " disagree on " + lc(c.label) + " (" + c.value + ") with equal authority, and no correction settles it.";
   const m = rs.find((r) => r.status === "missing");
-  return "Cannot decide: no official record proves " + (m ? m.rule.charAt(0).toLowerCase() + m.rule.slice(1) : "every rule") + ".";
+  return "Cannot decide: no official record proves " + (m ? lc(m.rule) : "every rule") + (m && m.factIds.length ? " (" + m.factIds.join(", ") + " leaves it open)" : "") + ".";
 }

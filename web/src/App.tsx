@@ -82,19 +82,19 @@ export default function App() {
   const n: any = numbers;
 
   return (
-    <div className="min-h-dvh">
+    <div className="min-h-dvh overflow-x-clip">
       <header className="mx-auto flex max-w-6xl items-center justify-between px-5 pt-6 sm:px-8">
         <div className="flex items-center gap-2.5">
           <span className="grid h-7 w-7 place-items-center rounded-lg bg-stone-900 text-white"><svg width="14" height="14" viewBox="0 0 32 32"><path d="M7 17l6 6 12-14" stroke="#fff" strokeWidth="4" fill="none" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
           <span className="font-semibold tracking-tight">Context War</span>
         </div>
-        <nav className="flex gap-5 text-sm text-stone-500"><a className="hover:text-stone-900" href="#how">How it decides</a><a className="hover:text-stone-900" href="#api">API</a><a className="hover:text-stone-900" href="#proof">Results</a></nav>
+        <nav className="hidden gap-5 text-sm text-stone-500 sm:flex"><a className="hover:text-stone-900" href="#how">How it decides</a><a className="hover:text-stone-900" href="#api">API</a><a className="hover:text-stone-900" href="#proof">Results</a></nav>
       </header>
 
       <main className="mx-auto max-w-6xl px-5 sm:px-8">
         <section className="pt-10 pb-6">
           <h1 className="max-w-3xl text-[28px] leading-[1.15] font-semibold tracking-tight text-balance sm:text-[40px]">Does the student qualify? Answer with the five records that prove it.</h1>
-          <p className="mt-3 max-w-2xl text-[15px] text-stone-600 sm:text-base">A placement office gets a question and a packet of 30 short records: policies, drafts, transcripts, corrections and persuasive messages. Context War reads them the way a careful officer would and cites only what proves the answer.</p>
+          <p className="mt-3 max-w-2xl text-[15px] text-stone-600 sm:text-base">A placement office gets a question and a packet of up to 30 short records: policies, drafts, transcripts, corrections and persuasive messages. Context War reads them the way a careful officer would and cites only what proves the answer.</p>
         </section>
 
         <div className="-mx-5 overflow-x-auto px-5 pb-1 sm:mx-0 sm:px-0" role="tablist" aria-label="Example cases">
@@ -114,9 +114,9 @@ export default function App() {
           </div>
         )}
 
-        <section className="mt-6 grid gap-6 pb-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <section className="mt-6 grid grid-cols-1 gap-6 pb-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
           {/* verdict */}
-          <div className="lg:sticky lg:top-6 lg:self-start">
+          <div className="min-w-0 lg:sticky lg:top-6 lg:self-start">
             <div className="rounded-2xl bg-white p-5 ring-1 ring-stone-200 sm:p-6">
               <p className="text-[13px] font-medium tracking-wide text-stone-500 uppercase">Question</p>
               <p className="mt-1 text-[17px] leading-snug font-medium">{question || "—"}</p>
@@ -131,7 +131,7 @@ export default function App() {
                   <p className="mt-5 text-[13px] font-medium tracking-wide text-stone-500 uppercase">Proof · {res.evidence.length} of at most 5 records</p>
                   <div className="mt-2 flex flex-wrap gap-2">
                     {res.evidence.map((id) => { const d = docs.find((x) => String(x.id) === id); return (
-                      <button key={id} onClick={() => jump(id)} className="group flex max-w-full items-center gap-2 rounded-lg bg-stone-50 px-2.5 py-1.5 text-left text-sm ring-1 ring-stone-200 hover:ring-stone-400">
+                      <button key={id} onClick={() => jump(id)} className="group flex min-w-0 max-w-full items-center gap-2 rounded-lg bg-stone-50 px-2.5 py-1.5 text-left text-sm ring-1 ring-stone-200 hover:ring-stone-400">
                         <span className="rounded bg-stone-900 px-1.5 py-0.5 font-mono text-[11px] text-white">{id}</span>
                         <span className="truncate text-stone-700">{d ? docTitle(d) || docText(d).slice(0, 40) : id}</span>
                       </button>); })}
@@ -144,7 +144,7 @@ export default function App() {
                           <Mark s={c.status} />
                           <div className="min-w-0 text-[14px] leading-snug">
                             <p className="font-medium">{c.rule} <button onClick={() => jump(c.policyId)} className="ml-1 font-mono text-[11px] text-stone-400 hover:text-stone-900">{c.policyId}</button></p>
-                            <p className="text-stone-600">{c.status === "missing" ? "No official record proves it" : "Record shows " + c.value}{c.factIds.map((f) => <button key={f} onClick={() => jump(f)} className="ml-1.5 font-mono text-[11px] text-stone-400 hover:text-stone-900">{f}</button>)}</p>
+                            <p className="text-stone-600">{c.status === "missing" ? (c.value && c.value !== "not stated" ? "Record leaves it open" : "No official record proves it") : c.status === "conflict" ? "Records say " + c.value : "Record shows " + c.value}{c.factIds.map((f) => <button key={f} onClick={() => jump(f)} className="ml-1.5 font-mono text-[11px] text-stone-400 hover:text-stone-900">{f}</button>)}</p>
                             {c.note && <p className="mt-0.5 text-[12.5px] text-stone-500">{c.note}</p>}
                           </div>
                         </li>))}
@@ -156,7 +156,7 @@ export default function App() {
           </div>
 
           {/* packet */}
-          <div>
+          <div className="min-w-0">
             <div className="mb-3 flex items-baseline justify-between"><h2 className="text-[13px] font-medium tracking-wide text-stone-500 uppercase">The packet · {docs.length} records</h2><span className="text-xs text-stone-400">Cited records are outlined</span></div>
             <ol className="grid gap-2.5">
               {docs.map((d) => { const id = String(d.id); const r = role(views[id]); const isC = cited.has(id); return (
