@@ -4,7 +4,7 @@
 
 - Live: https://hk-klymb-ai-hackathon-202.fly.dev
 - API: `POST https://hk-klymb-ai-hackathon-202.fly.dev/api/context-war`
-- Deployed commit: <!--commit-->`45fbf4d` (also at `/health`)<!--/commit-->
+- Deployed commit: <!--commit-->`d4b281c` (also at `/health`)<!--/commit-->
 - Problem: Klymb Vibe Code Hackathon 2026, Problem 1 "Context War"
 
 ## Inputs and outputs
@@ -50,18 +50,18 @@ Scored with the brief's own case formula (40 for the decision; evidence = 120 x 
 <!--numbers-->
 | Set | Packets | Mean case score (of 100) | Decisions correct | Invalid responses |
 |---|---|---|---|---|
-| Held-out (never opened while building) | 60 | 91.5 | 90% | 0 |
-| Used while building | 210 | 99.3 | 100% | 0 |
+| Held-out (never opened while building) | 60 | 91.7 | 90% | 0 |
+| Used while building | 240 | 99.5 | 100% | 0 |
 
 Cheaper alternatives on the held-out set (engine minus alternative, bootstrap 95% interval):
 
 | Alternative | Mean case score | Engine minus it (95% CI) |
 |---|---|---|
-| Always answer insufficient_info, cite the policy | 30.1 | 53 to 70 |
-| Say eligible, cite records naming the student | 50.8 | 30.5 to 49 |
-| Same reader, authority rules off (drafts, corrections, messages treated alike) | 69.6 | 14.4 to 29.7 |
+| Always answer insufficient_info, cite the policy | 30.1 | 53.1 to 70.2 |
+| Say eligible, cite records naming the student | 50.8 | 30.6 to 49.2 |
+| Same reader, authority rules off (drafts, corrections, messages treated alike) | 70.7 | 13.6 to 28.7 |
 
-Measured on commit 45fbf4d at 2026-12-18T15:19:32.385Z.
+Measured on commit d4b281c at 2026-12-18T15:25:13.002Z.
 <!--/numbers-->
 
 The test packets are ours, not the organiser's: separate AI agents wrote and labelled them from the problem statement alone, before the engine ran (prompts in [PROMPTS.md](PROMPTS.md)). Sets in `tests/cases/` were used while building. Sets in `tests/heldout/` were never opened while building; set C started as held-out and became a building set after it had been measured twice (83.3, then 83.25).
