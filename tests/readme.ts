@@ -6,8 +6,8 @@ const b = n.baselines.heldout ?? n.baselines.dev;
 const lines = [
   "| Set | Packets | Mean case score (of 100) | Decisions correct | Invalid responses |",
   "|---|---|---|---|---|",
-  row("Held-out C (not opened while building)", n.sets.heldout),
-  row("Dev A+B (used while building)", n.sets.dev),
+  row("Held-out (never opened while building)", n.sets.heldout),
+  row("Used while building", n.sets.dev),
   "",
   "Cheaper alternatives on the " + (n.baselines.heldout ? "held-out" : "dev") + " set (engine minus alternative, bootstrap 95% interval):",
   "",

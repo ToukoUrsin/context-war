@@ -7,7 +7,10 @@ export type { Result, SolveOptions };
 export function answer(body: unknown, opts: SolveOptions = {}): Result {
   const input = normalize(body);
   try {
-    return solve(input, opts);
+    const r = solve(input, opts);
+    // echo IDs exactly as they were sent (a numeric ID stays a number)
+    const raw = new Map(input.docs.map((d) => [d.id, d.rawId ?? d.id]));
+    return { ...r, evidence: r.evidence.map((id) => raw.get(id) ?? id) as any };
   } catch (e) {
     // never return an invalid response: fall back to a valid, cautious answer
     const first = input.docs[0]?.id;

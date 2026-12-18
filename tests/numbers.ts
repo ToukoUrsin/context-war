@@ -8,8 +8,10 @@ import { readFileSync, writeFileSync, existsSync } from "fs";
 import { execSync } from "child_process";
 
 const load = (f: string) => existsSync(f) ? readFileSync(f, "utf8").split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l)) : [];
-const dev = [...load("tests/cases/set-a.jsonl"), ...load("tests/cases/set-b.jsonl")];
-const held = load("tests/heldout/set-c.jsonl");
+import { readdirSync } from "fs";
+const files = (d: string) => (existsSync(d) ? readdirSync(d).filter((f) => f.endsWith(".jsonl")).sort().map((f) => d + "/" + f) : []);
+const dev = files("tests/cases").flatMap(load);
+const held = files("tests/heldout").flatMap(load);
 
 const POLICYISH = /polic|criteria|eligib|cut-?off|minimum/i;
 const baselines: Record<string, (c: any) => any> = {
@@ -46,10 +48,10 @@ for (const [name, cases] of [["dev", dev], ["heldout", held]] as const) {
 const h = out.sets.heldout ?? out.sets.dev;
 const hb = (out.baselines.heldout ?? out.baselines.dev).no_authority_rules;
 out.headline = [
-  { label: "mean case score out of 100 on " + h.cases + " held-out test packets", value: String(h.mean_score) },
+  { label: "mean case score out of 100 on " + h.cases + (out.sets.heldout ? " held-out test packets (not opened while building)" : " test packets used while building"), value: String(h.mean_score) },
   { label: "decisions correct on the same packets", value: h.decision_accuracy_pct + "%" },
   { label: "same parser without the authority rules (drafts, corrections, messages treated alike)", value: String(hb.mean_score) },
 ];
-out.note = "Test packets were written and labelled by separate AI agents from the problem statement alone. They are ours, not the organiser's: the organiser's qualifying cases are hidden. Dev set (" + (out.sets.dev?.cases ?? 0) + " packets, used while building): " + (out.sets.dev?.mean_score ?? "-") + ". Held-out set (" + (out.sets.heldout?.cases ?? 0) + " packets, not looked at while building): " + (out.sets.heldout?.mean_score ?? "-") + ". Commit " + out.commit + ".";
+out.note = "Test packets were written and labelled by separate AI agents from the problem statement alone. They are ours, not the organiser's: the organiser's qualifying cases are hidden. Packets used while building: " + (out.sets.dev?.cases ?? 0) + ", mean " + (out.sets.dev?.mean_score ?? "-") + "." + (out.sets.heldout ? " Held-out packets (never opened while building): " + out.sets.heldout.cases + ", mean " + out.sets.heldout.mean_score + "." : "") + " Commit " + out.commit + ".";
 writeFileSync("numbers.json", JSON.stringify(out, null, 1) + "\n");
 console.log(JSON.stringify(out, null, 1));

@@ -8,6 +8,7 @@ export interface Doc {
   meta: string;        // other string fields as "key: value"
   full: string;        // title + type + meta + text, cleaned
   order: number;       // position in the packet
+  rawId?: unknown;     // the ID exactly as sent (number or string), echoed back in evidence
 }
 export interface CaseInput { caseId: string | number | null; question: string; docs: Doc[]; }
 
@@ -47,15 +48,16 @@ function pick(o: Record<string, unknown>, keys: string[]): [string, unknown] | n
 const LEAD_ID = /^\s*[\[(]?\s*([A-Za-z]{0,6}[-_ ]?\d{1,4}[A-Za-z]?)\s*[\])]?\s*[:.\-\u2013|)]\s+/;
 
 function docFrom(raw: unknown, order: number, fallbackId?: string): Doc {
+  let rawIdOut: unknown = fallbackId;
   let id = fallbackId ?? "", title = "", type = "", text = "", meta = "", date: string | undefined;
   if (typeof raw === "string") {
     const m = raw.match(LEAD_ID);
-    if (!fallbackId && m) { id = m[1]; text = raw.slice(m[0].length); } else text = raw;
+    if (!fallbackId && m) { id = m[1]; rawIdOut = m[1]; text = raw.slice(m[0].length); } else text = raw;
   } else if (raw && typeof raw === "object") {
     const o = raw as Record<string, unknown>;
     const used = new Set<string>();
     const idp = fallbackId ? null : pick(o, ID_KEYS);
-    if (idp) { id = str(idp[1]); used.add(idp[0]); }
+    if (idp) { id = str(idp[1]); used.add(idp[0]); rawIdOut = idp[1]; }
     const tp = pick(o, TEXT_KEYS); if (tp) { text = str(tp[1]); used.add(tp[0]); }
     const ti = pick(o, TITLE_KEYS); if (ti) { title = str(ti[1]); used.add(ti[0]); }
     const types: string[] = [];
@@ -69,7 +71,8 @@ function docFrom(raw: unknown, order: number, fallbackId?: string): Doc {
   }
   if (!id) id = "D" + (order + 1);
   const full = clean([title, type, date ? "date: " + date : "", meta, text].filter(Boolean).join(". "));
-  return { id: id.trim(), title: clean(title), type: clean(type), date, text: clean(text), meta: clean(meta), full, order };
+  if (rawIdOut === undefined || rawIdOut === "") rawIdOut = id;
+  return { rawId: typeof rawIdOut === "number" ? rawIdOut : String(rawIdOut).trim(), id: id.trim(), title: clean(title), type: clean(type), date, text: clean(text), meta: clean(meta), full, order };
 }
 
 function findDocsArray(o: Record<string, unknown>): unknown {

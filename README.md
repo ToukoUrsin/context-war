@@ -64,7 +64,7 @@ Cheaper alternatives on the dev set (engine minus alternative, bootstrap 95% int
 Measured on commit 9c7ddf5 at 2026-12-18T15:01:08.876Z.
 <!--/numbers-->
 
-The test packets are ours, not the organiser's: separate AI agents wrote and labelled them from the problem statement alone, before the engine ran (prompts in [PROMPTS.md](PROMPTS.md)). Sets A and B were used while building; set C was held out and not opened while building.
+The test packets are ours, not the organiser's: separate AI agents wrote and labelled them from the problem statement alone, before the engine ran (prompts in [PROMPTS.md](PROMPTS.md)). Sets in `tests/cases/` were used while building. Sets in `tests/heldout/` were never opened while building; set C started as held-out and became a building set after it had been measured twice (83.3, then 83.25).
 
 Reproduce:
 
