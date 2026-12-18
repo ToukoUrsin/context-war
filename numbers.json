@@ -1,0 +1,108 @@
+{
+ "commit": "f121718",
+ "measured_at": "2026-12-18T14:48:34.134Z",
+ "repo": "https://github.com/ToukoUrsin/context-war",
+ "sets": {
+  "dev": {
+   "cases": 60,
+   "mean_score": 99.4,
+   "decision_accuracy_pct": 100,
+   "mean_evidence_points": 59.4,
+   "invalid": 0
+  },
+  "heldout": {
+   "cases": 30,
+   "mean_score": 83.3,
+   "decision_accuracy_pct": 76.7,
+   "mean_evidence_points": 52.6,
+   "invalid": 0
+  }
+ },
+ "baselines": {
+  "dev": {
+   "always_insufficient": {
+    "cases": 60,
+    "mean_score": 23.5,
+    "decision_accuracy_pct": 31.7,
+    "mean_evidence_points": 10.8,
+    "invalid": 0,
+    "engine_minus_baseline_ci95": [
+     69.5,
+     82
+    ]
+   },
+   "keyword_grab": {
+    "cases": 60,
+    "mean_score": 44,
+    "decision_accuracy_pct": 33.3,
+    "mean_evidence_points": 30.6,
+    "invalid": 0,
+    "engine_minus_baseline_ci95": [
+     48.6,
+     61.6
+    ]
+   },
+   "no_authority_rules": {
+    "cases": 60,
+    "mean_score": 79.6,
+    "decision_accuracy_pct": 66.7,
+    "mean_evidence_points": 52.9,
+    "invalid": 0,
+    "engine_minus_baseline_ci95": [
+     12.6,
+     27.3
+    ]
+   }
+  },
+  "heldout": {
+   "always_insufficient": {
+    "cases": 30,
+    "mean_score": 24.9,
+    "decision_accuracy_pct": 33.3,
+    "mean_evidence_points": 11.6,
+    "invalid": 0,
+    "engine_minus_baseline_ci95": [
+     46.8,
+     68.7
+    ]
+   },
+   "keyword_grab": {
+    "cases": 30,
+    "mean_score": 43.3,
+    "decision_accuracy_pct": 33.3,
+    "mean_evidence_points": 30,
+    "invalid": 0,
+    "engine_minus_baseline_ci95": [
+     26.9,
+     51.6
+    ]
+   },
+   "no_authority_rules": {
+    "cases": 30,
+    "mean_score": 61.2,
+    "decision_accuracy_pct": 33.3,
+    "mean_evidence_points": 47.8,
+    "invalid": 0,
+    "engine_minus_baseline_ci95": [
+     11,
+     33.2
+    ]
+   }
+  }
+ },
+ "headline": [
+  {
+   "label": "mean case score out of 100 on 30 held-out test packets",
+   "value": "83.3"
+  },
+  {
+   "label": "decisions correct on the same packets",
+   "value": "76.7%"
+  },
+  {
+   "label": "same parser without the authority rules (drafts, corrections, messages treated alike)",
+   "value": "61.2"
+  }
+ ],
+ "note": "Test packets were written and labelled by separate AI agents from the problem statement alone. They are ours, not the organiser's: the organiser's qualifying cases are hidden. Dev set (60 packets, used while building): 99.4. Held-out set (30 packets, not looked at while building): 83.3. Commit f121718."
+}
