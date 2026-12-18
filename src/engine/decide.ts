@@ -89,7 +89,8 @@ function mentionsCompanyContext(d: Doc, n: string): boolean {
   return new RegExp("\\b" + e + "\\b[^.]{0,30}\\b(drive|recruit|hiring|offer|placement|interview|company|ltd|pvt|technologies|labs)\\b", "i").test(d.full) || new RegExp("\\b(drive|offer|placed|interview)\\b[^.]{0,20}\\b" + e + "\\b", "i").test(d.full);
 }
 
-export function solve(input: CaseInput): Result {
+export interface SolveOptions { ignoreAuthority?: boolean }
+export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   const { docs, question } = input;
   let q = question || "";
   // a lower-case question ("is arjun nair eligible for quantiva?"): restore capitals from the packet
@@ -149,7 +150,7 @@ export function solve(input: CaseInput): Result {
   };
 
   const unofficial = new Set<string>();
-  for (const d of docs) if (isUnofficial(d)) unofficial.add(d.id);
+  if (!opts.ignoreAuthority) for (const d of docs) if (isUnofficial(d)) unofficial.add(d.id);
 
   // ----- governing policy -----
   const policyDocs = docs.filter((d) => isPolicyDoc.get(d.id) && !unofficial.has(d.id));
@@ -168,6 +169,7 @@ export function solve(input: CaseInput): Result {
       if (ref && ref.id !== d.id && pool.includes(ref)) supersededIds.add(ref.id);
     }
   }
+  if (opts.ignoreAuthority) supersededIds.clear();
   const governing = pool.filter((d) => !supersededIds.has(d.id));
   const isAmend = (p: Doc) => /\b(addendum|corrigendum|amendment|erratum)\b/i.test(p.full) || /\b(revised|revision|update|amended|correction)\b/i.test(p.title + " " + p.type) || /\b(cut-?off|criteri\w+|threshold|minimum)\b[^.]{0,40}\b(lowered|raised|revised|reduced|relaxed|changed|amended)\b/i.test(p.text);
   const ordered = [...governing].sort((a, b) => (isAmend(a) ? 1 : 0) - (isAmend(b) ? 1 : 0) || (dateValue(a) ?? 0) - (dateValue(b) ?? 0) || a.order - b.order);
@@ -192,7 +194,7 @@ export function solve(input: CaseInput): Result {
     if (unofficial.has(d.id)) continue;
     const about = aboutTarget(d);
     if (about === "other") continue;
-    const corr = CORRECTION.test(d.full);
+    const corr = !opts.ignoreAuthority && CORRECTION.test(d.full);
     if (corr) correctionIds.add(d.id);
     for (const f of factsFromRecord(d, corr)) facts.push({ ...f, correction: corr, order: d.order, date: dateValue(d), about });
   }
