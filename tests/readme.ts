@@ -19,6 +19,6 @@ const lines = [
 ].filter((l) => l !== undefined);
 let r = readFileSync("README.md", "utf8");
 r = r.replace(/<!--numbers-->[\s\S]*?<!--\/numbers-->/, "<!--numbers-->\n" + lines.join("\n") + "\n<!--/numbers-->");
-r = r.replace(/<!--commit-->[\s\S]*?<!--\/commit-->/, "<!--commit-->`" + n.commit + "` (also at `/health`)<!--/commit-->");
+r = r.replace(/<!--commit-->[\s\S]*?<!--\/commit-->/, "<!--commit-->the live server reports its build commit at `/health`; the reader itself last changed in `" + n.engine_commit + "`, and the numbers below were measured on `" + n.commit + "`<!--/commit-->");
 writeFileSync("README.md", r);
 console.log("README filled for " + n.commit);

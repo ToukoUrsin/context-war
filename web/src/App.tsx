@@ -45,6 +45,8 @@ export default function App() {
   const [ms, setMs] = useState<number | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
   const cards = useRef<Record<string, HTMLElement | null>>({});
+  const [live, setLive] = useState<string>("");
+  useEffect(() => { fetch("/health").then((r) => r.json()).then((j) => setLive(j.commit ?? "")).catch(() => {}); }, []);
 
   async function run(payload: { case_id: string; question: string; documents: unknown }) {
     setBusy(true); setErr("");
@@ -206,7 +208,7 @@ export default function App() {
       <footer className="border-t border-stone-200">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-xs text-stone-500 sm:px-8">
           <span>All people, colleges and companies here are fictional.</span>
-          <span>Deployed commit <span className="font-mono">{n.commit ?? "dev"}</span> · <a className="underline hover:text-stone-900" href={n.repo ?? "#"}>source and build log</a></span>
+          <span>Live build <span className="font-mono">{live || "…"}</span> · numbers measured on <span className="font-mono">{n.commit ?? "dev"}</span> · <a className="underline hover:text-stone-900" href={n.repo ?? "#"}>source and build log</a></span>
         </div>
       </footer>
     </div>
