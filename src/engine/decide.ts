@@ -405,10 +405,10 @@ function explain(dec: Result["decision"], rs: CriterionResult[], s: string, driv
   if (!hasPolicy) return "No final policy for " + drive + " is in the packet, so eligibility cannot be decided.";
   const f = rs.find((r) => r.status === "failed");
   const lc = (t: string) => (/^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
-  if (dec === "ineligible" && f) return "Not eligible: the final policy (" + f.policyId + ") requires " + lc(f.rule) + ", and " + f.factIds.join(", ") + " shows " + f.value + ".";
+  if (dec === "ineligible" && f) return "The final policy (" + f.policyId + ") requires " + lc(f.rule) + ", and " + f.factIds.join(", ") + " shows " + f.value + ".";
   if (dec === "eligible") return s + (rs.length === 1 ? " meets the one rule" : " meets all " + rs.length + " rules") + " of the final policy (" + [...new Set(rs.map((r) => r.policyId))].join(", ") + ")" + (rs.some((r) => !r.factIds.length) ? ", and nothing in the packet breaks the rest." : ", each proven by an official record.");
   const c = rs.find((r) => r.status === "conflict");
-  if (c) return "Cannot decide: " + c.factIds.join(" and ") + " disagree on " + lc(c.label) + " (" + c.value + ") with equal authority, and no correction settles it.";
+  if (c) return c.factIds.join(" and ") + " disagree on " + lc(c.label) + " (" + c.value + ") with equal authority, and no correction settles it.";
   const m = rs.find((r) => r.status === "missing");
-  return "Cannot decide: no official record proves " + (m ? lc(m.rule) : "every rule") + (m && m.factIds.length ? " (" + m.factIds.join(", ") + " leaves it open)" : "") + ".";
+  return "No official record proves " + (m ? lc(m.rule) : "every rule") + (m && m.factIds.length ? " (" + m.factIds.join(", ") + " leaves it open)" : "") + ".";
 }
