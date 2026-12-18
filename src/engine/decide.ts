@@ -231,6 +231,27 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
       continue;
     }
     const f = pf.facts[0];
+    if (attr === "cgpa" && cr.upToSem && f.sem && f.sem < cr.upToSem) {
+      results.push({ ...base, status: "missing", value: show(f.value, attr) + " (through semester " + f.sem + ")", factIds: [f.docId], note: "The rule needs the CGPA through semester " + cr.upToSem + "; the record stops at semester " + f.sem + "." });
+      continue;
+    }
+    if (attr === "cgpa" && cr.byBranch) {
+      const bf = pickFacts("branch");
+      const thr = (b: string) => cr.byBranch![b] ?? cr.byBranch!._other;
+      const pass = (t: number | undefined) => (t == null ? null : typeof f.value === "number" ? f.value >= t - 1e-9 : null);
+      const rule = "CGPA at least " + Object.entries(cr.byBranch).map(([b, v]) => v.toFixed(1) + (b === "_other" ? " (other branches)" : " (" + b + ")")).join(", ");
+      if (bf.status === "ok") {
+        const b = (bf.facts[0].value as string[])[0];
+        const ok = pass(thr(b));
+        results.push({ ...base, rule, status: ok === null ? "missing" : ok ? "met" : "failed", value: show(f.value, attr) + " in " + b, factIds: [...new Set([f.docId, bf.facts[0].docId])], note: "" });
+      } else {
+        const outcomes = (bf.status === "conflict" ? bf.facts.map((x) => thr((x.value as string[])[0])) : Object.values(cr.byBranch)).map(pass);
+        if (outcomes.every((o) => o === true)) results.push({ ...base, rule, status: "met", value: show(f.value, attr), factIds: [f.docId], note: "Meets every branch's cut-off." });
+        else if (outcomes.every((o) => o === false)) results.push({ ...base, rule, status: "failed", value: show(f.value, attr), factIds: [f.docId], note: "Below every branch's cut-off." });
+        else results.push({ ...base, rule, status: bf.status === "conflict" ? "conflict" : "missing", value: show(f.value, attr), factIds: [...new Set([f.docId, ...bf.facts.map((x) => x.docId)])], note: bf.status === "conflict" ? "Records disagree on the branch, and the cut-off depends on it." : "The cut-off depends on the branch, and no official record gives it." });
+      }
+      continue;
+    }
     const rv = rivals.get(attr);
     if (rv && rv.length > 1) {
       const es = rv.map((r) => evaluate(r, f.value, f.extra));
