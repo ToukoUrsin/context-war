@@ -141,7 +141,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   const studentLabel = studentTokens.join(" ") || qRolls.join(" ") || "the student";
   const driveLabel = scored.filter((x) => x !== studentRun && (x.s >= 0 || rollOnly)).map((x) => x.r.words.join(" ")).join(", ") || "the drive";
 
-  const aboutTarget = (d: Doc): "target" | "other" | "none" => {
+  const aboutTargetByName = (d: Doc): "target" | "other" | "none" => {
     if (qRolls.some((r) => d.full.toUpperCase().includes(r))) return "target";
     if (qRolls.length && rollNumbers(d.full).length) return "other";
     if (!studentTokens.length) return "none";
@@ -157,6 +157,18 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     return "none";
   };
 
+  // rolls that official records tie to the student by name; records that name only a roll are then attributed
+  const linkedRolls = new Set<string>(qRolls);
+  const rollLink = new Map<string, string>();   // roll -> the record that ties it to the student's name
+  for (const d of docs) if (aboutTargetByName(d) === "target" && !isUnofficial(d)) { const rs = rollNumbers(d.full); if (rs.length === 1) { linkedRolls.add(rs[0]); if (!rollLink.has(rs[0])) rollLink.set(rs[0], d.id); } }
+  const aboutTarget = (d: Doc): "target" | "other" | "none" => {
+    const byName = aboutTargetByName(d);
+    if (byName !== "none" || qRolls.length) return byName;
+    const rs = rollNumbers(d.full);
+    if (rs.some((r) => linkedRolls.has(r))) return "target";
+    if (linkedRolls.size && rs.length) return "other";
+    return "none";
+  };
   const unofficial = new Set<string>();
   if (!opts.ignoreAuthority) for (const d of docs) if (isUnofficial(d)) unofficial.add(d.id);
 
@@ -305,6 +317,8 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     const proven = results.filter((r) => r.factIds.length);
     evidence = [...new Set((proven.length ? proven : results).flatMap((r) => [r.policyId, ...(r.alsoPolicy ? [r.alsoPolicy] : [])])), ...new Set(results.flatMap((r) => r.factIds))];
   }
+  // a record that names only a roll number needs the record that ties the roll to the student
+  if (!qRolls.length) for (const id of [...evidence]) { const d = docs.find((x) => x.id === id); if (d && aboutTargetByName(d) === "none") { const r = rollNumbers(d.full).find((x) => rollLink.has(x)); if (r) evidence.push(rollLink.get(r)!); } }
   evidence = [...new Set(evidence)].filter((id) => docs.some((d) => d.id === id)).slice(0, 5);
   if (!evidence.length && docs.length) evidence = [(governing[0] ?? pool[0] ?? docs[0]).id];
 

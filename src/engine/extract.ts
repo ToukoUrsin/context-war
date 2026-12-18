@@ -218,7 +218,7 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
       else if (REQ_RX.test(c) || /\bonly\b/i.test(c)) { add("batch", "in", years, c); const cr = out.find((x) => x.attr === "batch"); if (cr) cr.soft = inParens; }
     }
     // amendments to the branch list
-    const addB = c.match(/\b(is|are)\s+(added to|included in)\s+(?:the\s+)?(?:list of\s+)?(?:eligible|allowed|permitted)?\s*branch/i) || c.match(/\b(add(?:s|ed)?|include[sd]?)\b[^.]{0,60}\bto (?:the )?(?:list of )?(?:eligible )?branches\b/i);
+    const addB = c.match(/\b(is|are)\s+(added to|included in)\s+(?:the\s+)?(?:list of\s+)?(?:eligible|allowed|permitted)?\s*branch/i) || (/\b(?:students?|branch(?:es)?|candidates?)\b[^.]{0,20}\b(?:is|are)\s+(?:now\s+)?also\s+(?:eligible|allowed|permitted|included)\b|\bnow also open to\b|\bextended to (?:include )?\b/i.test(c) ? [c] as any : null) || c.match(/\b(add(?:s|ed)?|include[sd]?)\b[^.]{0,60}\bto (?:the )?(?:list of )?(?:eligible )?branches\b/i);
     const remB = c.match(/\b(is|are)\s+(removed from|excluded from|dropped from)\s+(?:the\s+)?(?:list of\s+)?(?:eligible|allowed)?\s*branch/i);
     if ((addB || remB) && branchesIn(c).length) { const cr: Criterion = { attr: "branch", op: "in", value: branchesIn(c), text: c, docId: doc.id, append: addB ? "add" : "remove" }; const i = out.findIndex((x) => x.attr === "branch"); if (i < 0) out.push(cr); else out[i] = cr; continue; }
     // branch
