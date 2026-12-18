@@ -95,7 +95,7 @@ function mentionsCompanyContext(d: Doc, n: string): boolean {
   return new RegExp("\\b" + e + "\\b[^.]{0,30}\\b(drive|recruit|hiring|offer|placement|interview|company|ltd|pvt|technologies|labs)\\b", "i").test(d.full) || new RegExp("\\b(drive|offer|placed|interview)\\b[^.]{0,20}\\b" + e + "\\b", "i").test(d.full);
 }
 
-const SOFT = new Set<Attr>(["batch", "placed", "disciplinary", "dues", "registered", "gap"]);
+const SOFT = new Set<Attr>(["batch", "placed", "disciplinary", "dues", "registered", "gap", "debarred", "lateral", "degree"]);
 export interface SolveOptions { ignoreAuthority?: boolean }
 export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   const { docs, question } = input;
@@ -237,7 +237,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     if (pf.status === "missing" && (SOFT.has(attr) && !(attr === "batch" && cr.soft === false) || cr.soft === true)) { results.push({ ...base, status: "met", value: "no record says otherwise", factIds: [], note: "Nothing in the packet shows this rule is broken." }); continue; }
     if (pf.status === "missing") { results.push({ ...base, status: "missing", factIds: [], note: "No official record gives this." }); continue; }
     if (pf.status === "conflict") {
-      const evals = pf.facts.map((f) => evaluate(cr, f.value, f.extra));
+      const evals = pf.facts.map((f) => evaluate(cr, f.value, f.extra, f.dob));
       if (evals.every((e) => e === true)) results.push({ ...base, status: "met", value: show(pf.facts[0].value, attr), factIds: [pf.facts[0].docId], note: "Records differ but all meet the rule." });
       else if (evals.every((e) => e === false)) results.push({ ...base, status: "failed", value: show(pf.facts[0].value, attr), factIds: [pf.facts[0].docId], note: "Records differ but none meets the rule." });
       else results.push({ ...base, status: "conflict", value: pf.facts.map((f) => show(f.value, attr)).join(" vs "), factIds: [...new Set(pf.facts.map((f) => f.docId))], note: "Official records of equal authority disagree and no correction settles it." });
@@ -273,7 +273,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
         continue;
       }
     }
-    const e = evaluate(cr, f.value, f.extra);
+    const e = evaluate(cr, f.value, f.extra, f.dob);
     if (e === null) results.push({ ...base, status: "missing", value: show(f.value, attr), factIds: [f.docId], note: "The record does not state a usable value." });
     else results.push({ ...base, status: e ? "met" : "failed", value: show(f.value, attr), factIds: [f.docId], note: f.correction ? "Value from an official correction." : "" });
   }
@@ -331,12 +331,16 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
 
 function show(v: Fact["value"], attr?: Attr): string {
   if (v === "unknown") return "not stated";
+  if ((v as any) === "dob") return "date of birth on record";
   if (Array.isArray(v)) return v.join(", ");
   if (typeof v === "boolean") {
     if (attr === "placed") return v ? "already placed" : "not placed";
     if (attr === "disciplinary") return v ? "disciplinary action on record" : "no disciplinary action";
     if (attr === "dues") return v ? "dues pending" : "no dues";
     if (attr === "registered") return v ? "registered" : "not registered";
+    if (attr === "debarred") return v ? "debarred" : "not debarred";
+    if (attr === "internship") return v ? "internship verified" : "no verified internship";
+    if (attr === "lateral") return v ? "lateral entry" : "regular entry";
     return v ? "yes" : "no";
   }
   if (attr === "cgpa") return Number.isInteger(v) ? v.toFixed(1) : String(v);
