@@ -54,13 +54,27 @@ function isUnofficial(d: Doc): boolean {
   return false;
 }
 
+function isDraft(d: Doc): boolean {
+  const head = (d.title + " " + d.type + " " + d.meta).toLowerCase();
+  const lead = d.text.slice(0, 80);
+  const finalSignal = /\b(final|approved|ratified|official notice|in force|effective)\b/i.test(head + " " + lead) || /\b(supersedes|replaces|overrides)\b[^.]{0,40}\b(draft|earlier|previous|old)/i.test(d.text);
+  const draftHead = DRAFT.test(head) && !/\b(supersedes|replaces)\b[^.]{0,30}draft/i.test(head);
+  const draftLead = /^\W*(draft|proposed|tentative|provisional|working draft|for discussion|old|outdated|superseded|withdrawn)\b/i.test(lead) || /\b(this is a draft|draft (?:for|under) (?:discussion|review|comment)|not (?:yet )?(?:approved|final)|do not circulate|has been (?:withdrawn|superseded|replaced)|no longer (?:valid|applies|in force)|is superseded)\b/i.test(d.text);
+  if (finalSignal && !draftHead && !/^\W*draft\b/i.test(lead)) return false;
+  return draftHead || draftLead;
+}
+
 function policyScore(d: Doc): number {
   let s = 0;
-  const head = d.title + " " + d.type;
-  if (POLICY_HINT.test(head)) s += 3;
-  const req = splitClauses(d.text).filter((c) => REQ_RX.test(c)).length;
-  s += Math.min(req, 4);
-  if (/\b(students?|candidates?|applicants?)\b[^.]{0,40}\b(must|should|need|required|eligible|allowed)/i.test(d.text)) s += 2;
+  const crit = criteriaFromPolicy(d).length;
+  if (!crit) return 0;
+  if (POLICY_HINT.test(d.full)) s += 3;
+  s += Math.min(crit * 2, 4);
+  if (/\b(students?|candidates?|applicants?)\b[^.]{0,40}\b(must|should|need|required|eligible|allowed|with)\b/i.test(d.text)) s += 2;
+  if (/\b(minimum|at least|cut-?off|or above|or higher|not below|no more than|at most|maximum|required|must)\b/i.test(d.text)) s += 2;
+  // looks like a student's record rather than a rule
+  if (/\b(roll|reg(?:istration)?\.? no|enrol(?:l)?ment|usn)\b|\b\d{2}[A-Z]{2,4}\d{2,4}\b/i.test(d.full)) s -= 4;
+  if (/\b(has|had|scored|obtained|secured|holds|got|achieved)\b[^.]{0,30}\b(cgpa|gpa|backlogs?|attendance|marks|offer)/i.test(d.text)) s -= 3;
   return s;
 }
 
@@ -71,18 +85,46 @@ function mentionsCompanyContext(d: Doc, n: string): boolean {
 
 export function solve(input: CaseInput): Result {
   const { docs, question } = input;
-  const q = question || "";
-  const qNames = personTokens(q);
+  let q = question || "";
+  // a lower-case question ("is arjun nair eligible for quantiva?"): restore capitals from the packet
+  if (!/[A-Z]/.test(q.replace(/^\s*\w/, ""))) {
+    const caps = new Map<string, string>();
+    for (const d of docs) for (const m of d.full.matchAll(/\b([A-Z][a-z]+)\b/g)) caps.set(m[1].toLowerCase(), m[1]);
+    q = q.replace(/\b([a-z]+)\b/g, (w) => (caps.has(w) && !STOP.has(caps.get(w)!) && w.length > 2 ? caps.get(w)! : w));
+  }
   const qRolls = rollNumbers(q);
 
   const isPolicyDoc = new Map<string, boolean>();
-  for (const d of docs) isPolicyDoc.set(d.id, policyScore(d) >= 4 && criteriaFromPolicy(d).length > 0);
+  for (const d of docs) isPolicyDoc.set(d.id, policyScore(d) >= 5);
 
-  const recordish = (d: Doc) => !isPolicyDoc.get(d.id) && /\b(cgpa|gpa|backlog|arrear|transcript|attendance|grade|marks)\b/i.test(d.full);
-  const driveTokens = qNames.filter((n) => docs.some((d) => isPolicyDoc.get(d.id) && mentions(d, n)) && !docs.some((d) => recordish(d) && mentions(d, n) && !mentionsCompanyContext(d, n)));
-  const studentTokens = qNames.filter((n) => !driveTokens.includes(n));
+  const recordish = (d: Doc) => !isPolicyDoc.get(d.id) && /\b(cgpa|gpa|backlog|arrear|transcript|attendance|grade|marks|roll|enrol)/i.test(d.full);
+  // ----- who is the student, what is the drive -----
+  // capitalised runs in the question ("Asha Raman", "Nexa Technologies")
+  const runs: { words: string[]; start: number; end: number }[] = [];
+  for (const m of q.matchAll(/\b[A-Z][a-zA-Z'-]*(?:\s+(?:[A-Z][a-zA-Z'-]*|&|of|and|de|van|von|bin))*\b/g)) {
+    const words = m[0].split(/\s+/).filter((w) => !STOP.has(w) && /^[A-Z]/.test(w));
+    if (words.length) runs.push({ words, start: m.index ?? 0, end: (m.index ?? 0) + m[0].length });
+  }
+  const scoreRun = (r: { words: string[]; start: number; end: number }) => {
+    const before = q.slice(Math.max(0, r.start - 25), r.start).toLowerCase();
+    const after = q.slice(r.end, r.end + 30).toLowerCase();
+    let drive = 0;
+    if (/\b(for|to|at|with|by|from|in|into)\s+(the\s+)?$/.test(before)) drive += 2;
+    if (/^\s*('s\s+)?(campus\s+|placement\s+|recruitment\s+|hiring\s+|off-campus\s+|on-campus\s+)?(drive|placement|recruitment|hiring|interview|role|internship|process|test|opening|job|offer|campus|position)/.test(after)) drive += 3;
+    if (r.words.some((w) => /^(Technologies|Tech|Labs|Systems|Solutions|Software|Corp|Inc|Ltd|Pvt|Analytics|Networks|Bank|Finance|Motors|Consulting|Digital|Global|Infotech|Industries)$/.test(w))) drive += 3;
+    const policyHits = docs.filter((d) => isPolicyDoc.get(d.id) && mentions(d, r.words[0])).length;
+    const recordHits = docs.filter((d) => recordish(d) && mentions(d, r.words[0])).length;
+    if (policyHits && !recordHits) drive += 2;
+    if (recordHits && !policyHits) drive -= 2;
+    if (/\b(is|does|can|should|will|would|has|may|was)\s+$/.test(before)) drive -= 3;
+    return drive;
+  };
+  const scored = runs.map((r) => ({ r, s: scoreRun(r) }));
+  const studentRun = [...scored].sort((a, b) => a.s - b.s)[0];
+  const studentTokens = studentRun && studentRun.s < 2 ? studentRun.r.words.filter((w) => !/^(Technologies|Tech|Labs|Systems|Solutions|Software|Corp|Inc|Ltd|Pvt)$/.test(w)) : [];
+  const driveTokens = scored.filter((x) => x !== studentRun && x.s >= 0).flatMap((x) => x.r.words.slice(0, 1));
   const studentLabel = studentTokens.join(" ") || qRolls.join(" ") || "the student";
-  const driveLabel = driveTokens.join(" ") || "the drive";
+  const driveLabel = scored.filter((x) => x !== studentRun && x.s >= 0).map((x) => x.r.words.join(" ")).join(", ") || "the drive";
 
   const aboutTarget = (d: Doc): "target" | "other" | "none" => {
     if (qRolls.some((r) => d.full.toUpperCase().includes(r))) return "target";
@@ -108,8 +150,7 @@ export function solve(input: CaseInput): Result {
   const pool = relevantPolicies.length ? relevantPolicies : policyDocs;
   const supersededIds = new Set<string>();
   for (const d of pool) {
-    const head = d.title + " " + d.type + " " + d.meta;
-    if (DRAFT.test(head) || (DRAFT.test(d.text.slice(0, 120)) && !FINAL.test(head))) supersededIds.add(d.id);
+    if (isDraft(d)) supersededIds.add(d.id);
   }
   for (const d of docs) {
     if (unofficial.has(d.id)) continue;
@@ -154,19 +195,20 @@ export function solve(input: CaseInput): Result {
   };
 
   for (const [attr, cr] of criteria) {
-    const pf = pickFacts(attr);
+    let pf = pickFacts(attr);
+    if (pf.status === "missing" && attr === "twelfth") { const alt = pickFacts("diploma"); if (alt.status !== "missing") pf = alt; }
     const rule = describe(cr);
     const base = { attr, label: ATTR_LABEL[attr], rule, policyId: cr.docId };
     if (pf.status === "missing") { results.push({ ...base, status: "missing", factIds: [], note: "No official record gives this." }); continue; }
     if (pf.status === "conflict") {
-      const evals = pf.facts.map((f) => evaluate(cr, f.value));
+      const evals = pf.facts.map((f) => evaluate(cr, f.value, f.extra));
       if (evals.every((e) => e === true)) results.push({ ...base, status: "met", value: show(pf.facts[0].value), factIds: [pf.facts[0].docId], note: "Records differ but all meet the rule." });
       else if (evals.every((e) => e === false)) results.push({ ...base, status: "failed", value: show(pf.facts[0].value), factIds: [pf.facts[0].docId], note: "Records differ but none meets the rule." });
       else results.push({ ...base, status: "conflict", value: pf.facts.map((f) => show(f.value)).join(" vs "), factIds: [...new Set(pf.facts.map((f) => f.docId))], note: "Official records of equal authority disagree and no correction settles it." });
       continue;
     }
     const f = pf.facts[0];
-    const e = evaluate(cr, f.value);
+    const e = evaluate(cr, f.value, f.extra);
     if (e === null) results.push({ ...base, status: "missing", value: show(f.value), factIds: [f.docId], note: "The record does not state a usable value." });
     else results.push({ ...base, status: e ? "met" : "failed", value: show(f.value), factIds: [f.docId], note: f.correction ? "Value from an official correction." : "" });
   }
@@ -184,9 +226,12 @@ export function solve(input: CaseInput): Result {
     evidence = [f.policyId, ...f.factIds];
   } else if (open.length) {
     decision = "insufficient_info";
+    // the smallest set that shows the gap: the policy, what IS proven, and both sides of any conflict
     const conflicts = open.filter((r) => r.status === "conflict");
-    if (conflicts.length) evidence = [conflicts[0].policyId, ...conflicts[0].factIds];
-    else evidence = [...new Set(open.map((r) => r.policyId))];
+    const met = results.filter((r) => r.status === "met");
+    evidence = [...new Set([...open.map((r) => r.policyId), ...met.map((r) => r.policyId)])];
+    evidence.push(...conflicts.flatMap((r) => r.factIds));
+    evidence.push(...met.flatMap((r) => r.factIds));
   } else {
     decision = "eligible";
     evidence = [...new Set(results.map((r) => r.policyId)), ...new Set(results.flatMap((r) => r.factIds))];
