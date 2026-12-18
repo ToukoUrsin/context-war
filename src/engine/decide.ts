@@ -17,7 +17,7 @@ const MESSAGEY_TYPE = /\b(email|e-mail|mail|message|msg|chat|whatsapp|sms|letter
 const OFFICE = /\b(registrar|exam(?:ination)?s? (?:cell|branch|section|office|department|controller)|controller of exam\w*|coe|academic (?:office|section|records?)|records? office|placement (?:office|cell|department)|training (?:and|&) placement|t\s?&\s?p|tpo|tnp|dean|principal|university|official|verified|certified|transcript|marksheet|mark sheet|grade (?:card|sheet)|erp|system of record|student information system|sis|attendance (?:register|record|report)|accounts (?:office|section)|hostel office|disciplinary committee|office of)\b/i;
 const DRAFT = /\b(draft|proposed|tentative|provisional|preliminary|under (?:review|discussion|consideration)|not (?:yet )?(?:final|approved|official)|for discussion|superseded|outdated|obsolete|withdrawn|old version|previous version|earlier version|deprecated|rescinded|replaced by|no longer (?:valid|applies|applicable|in force)|archived|expired|invalid|cancelled|v0\.\d)\b/i;
 const FINAL = /\b(final|approved|ratified|published|notified|current|effective|confirmed|in force|official)\b/i;
-const CORRECTION = /\b(update to|official update|superseding|supersedes|reset to|revoked|rescinded|withdrawn|correction|corrected|corrigendum|errat\w*|amend\w*|rectif\w*|revised (?:record|entry|transcript|marks?|grade|cgpa|result)|updated (?:record|entry|transcript|marks?|grade|cgpa|result)|re-?evaluat\w*|revaluat\w*|supersed\w*|replaces|in place of|instead of|wrongly|incorrectly|clerical error|typo|data entry error|should (?:read|have been))\b/i;
+const CORRECTION = /\b(supplementary (?:exam(?:ination)?|result)s?[^.]{0,60}\b(?:cleared|passed)|(?:cleared|passed)[^.]{0,60}\bsupplementary|update to|official update|superseding|supersedes|reset to|revoked|rescinded|withdrawn|correction|corrected|corrigendum|errat\w*|amend\w*|rectif\w*|revised (?:record|entry|transcript|marks?|grade|cgpa|result)|updated (?:record|entry|transcript|marks?|grade|cgpa|result)|re-?evaluat\w*|revaluat\w*|supersed\w*|replaces|in place of|instead of|wrongly|incorrectly|clerical error|typo|data entry error|should (?:read|have been))\b/i;
 const POLICY_HINT = /\b(polic(?:y|ies)|criteria|eligibility|circular|notice|notification|guidelines?|rules?|job description|jd|drive (?:details|requirements|announcement)|hiring (?:criteria|requirements)|recruitment (?:drive|notice))\b/i;
 
 const STOP = new Set(["Does", "Do", "Is", "Are", "Can", "Could", "Should", "Will", "Would", "May", "Might", "Has", "Have", "Was", "Were", "The", "A", "An", "For", "To", "Of", "In", "On", "At", "By", "And", "Or", "Not", "Which", "What", "Who", "Whether", "Check", "Please", "Tell", "Decide", "Determine", "Verify", "Confirm", "Student", "Students", "Drive", "Placement", "Campus", "Company", "Eligible", "Eligibility", "Qualify", "Qualifies", "Apply", "Sit", "Interview", "Round", "Final", "Policy", "Record", "Records", "CGPA", "GPA", "Mr", "Ms", "Mrs", "Dr", "Miss", "I", "Given", "Based", "As", "Per", "B", "Tech", "Ltd", "Pvt", "Inc", "Technologies", "Solutions", "Labs", "Systems", "Software", "Services", "Corp", "Group", "Hiring", "Recruitment", "Program", "Programme", "Batch", "Branch", "Dec", "Jan", "Feb", "Mar", "Apr", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "December", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "SDE", "Engineer", "Analyst", "Role", "Intern", "Internship", "Trainee", "Graduate", "Associate", "Developer", "Under", "With", "From", "This", "That", "If", "Then", "Into", "Their", "His", "Her", "Cell", "Office", "Section", "Exam", "Registrar", "Department", "College", "Institute", "University", "Team", "Committee", "Notice", "Allow", "Let", "Officer", "Coordinator", "Board", "Status", "Ok", "Okay", "Eligible?"]);
@@ -49,6 +49,9 @@ function dateValue(d: Doc): number | null {
 function isUnofficial(d: Doc): boolean {
   const head = (d.title + " " + d.type + " " + d.meta).trim();
   const body = d.text;
+  // the issuer decides authority, not the words a record uses about itself
+  if (/@(?:gmail|yahoo|outlook|hotmail|rediffmail|icloud|proton)\.|\bpersonal (?:email|gmail|account|phone)\b|\b(?:sent|forwarded|posted|written|shared) by (?:the )?(?:student|candidate|applicant|[A-Z][a-z]+ [A-Z][a-z]+)\b(?![^.]{0,30}\b(?:office|cell|registrar|section)\b)/.test(d.full)) return true;
+  if (/^\W*(?:message|email|e-mail|mail|chat|note|letter|whatsapp|sms)\s+(?:from|by)\s+(?!the\s+(?:registrar|exam|placement|training|accounts|academic|controller|dean|principal|tpo)\b)/i.test(d.title || body)) return true;
   if (UNOFFICIAL.test(head)) return true;
   if (/^[A-Z][a-z]+(?: [A-Z][a-z]+)? to (?:the )?[a-z]/.test(d.title) && !/^(Addendum|Amendment|Correction|Corrigendum|Update|Notice|Reply|Response|Circular|Changes?|Revision|Appendix|Annexure|Supplement|Erratum|Errata|Modification|Clarification|Extension|Change)\b/i.test(d.title) && !OFFICE.test(head)) return true;           // "Meghna to coordinator"
   if (/^[A-Z][a-z]+(?: [A-Z][a-z]+)?\s*:\s/.test(body) && !OFFICE.test(head + " " + body.slice(0, 40)) && /(\bI\b|\bme\b|\bmy\b|\byou\b|\bbro\b|\byaar\b|\?|!|\blol\b|\bhai\b|\bna\b)/.test(body.slice(0, 120)) && !POLICY_HINT.test(head)) return true; // chat speaker label
@@ -253,7 +256,16 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     if (!fs.length) return { status: "missing" as const, facts: [] as FactRec[] };
     const corrs = fs.filter((f) => f.correction);
     if (corrs.length) {
-      corrs.sort((a, b) => (a.date ?? 0) - (b.date ?? 0) || a.order - b.order);
+      const docOf = (f: FactRec) => docs.find((d) => d.id === f.docId)!;
+      const label = (d: Doc) => (d.title + " " + d.text.slice(0, 60)).match(/\b(correction|corrigendum|update|revision|amendment|erratum)\s*(?:no\.?|number|#)?\s*(\d+)\b/i);
+      const replacesOther = (a: FactRec, b: FactRec) => {
+        const da = docOf(a), db = docOf(b);
+        const refs = [...da.full.matchAll(/\b(?:replaces|supersedes|overrides|cancels|corrects|revises|amends|withdraws)\s+(?:the\s+)?(?:earlier\s+|previous\s+)?(?:record\s+|document\s+|entry\s+)?([^.;,]{1,40})/gi)].map((m) => m[1].toLowerCase());
+        const lb = label(db);
+        return refs.some((r) => r.includes(db.id.toLowerCase()) || (lb && new RegExp("\\b" + lb[1] + "\\s*(?:no\\.?|number|#)?\\s*" + lb[2] + "\\b", "i").test(r)));
+      };
+      const labelNo = (f: FactRec) => { const l = label(docOf(f)); return l ? +l[2] : 0; };
+      corrs.sort((a, b) => (replacesOther(a, b) ? 1 : replacesOther(b, a) ? -1 : 0) || (a.date ?? 0) - (b.date ?? 0) || labelNo(a) - labelNo(b) || a.order - b.order);
       return { status: "ok" as const, facts: [corrs[corrs.length - 1]] };
     }
     const vals = new Map<string, FactRec[]>();
@@ -326,7 +338,8 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   const open = results.filter((r) => r.status === "missing" || r.status === "conflict");
   if (!governing.length || !criteria.size) {
     decision = "insufficient_info";
-    evidence = pool.length ? [pool[pool.length - 1].id] : [];
+    const namesDrive = driveTokens.length ? docs.filter((d) => driveTokens.some((t) => mentions(d, t)) && !unofficial.has(d.id)) : [];
+    evidence = pool.length && relevantPolicies.length ? [pool[pool.length - 1].id] : namesDrive.length ? [namesDrive[0].id] : pool.length ? [pool[pool.length - 1].id] : [];
   } else if (failed.length) {
     decision = "ineligible";
     const f = failed[0];
@@ -418,6 +431,7 @@ function explain(dec: Result["decision"], rs: CriterionResult[], s: string, driv
   if (dec === "ineligible" && f) return "The final policy (" + f.policyId + ") requires " + lc(f.rule) + ", and " + f.factIds.join(", ") + " shows " + f.value + ".";
   if (dec === "eligible") return s + (rs.length === 1 ? " meets the one rule" : " meets all " + rs.length + " rules") + " of the final policy (" + [...new Set(rs.map((r) => r.policyId))].join(", ") + ")" + (rs.some((r) => !r.factIds.length) ? ", and nothing in the packet breaks the rest." : ", each proven by an official record.");
   const c = rs.find((r) => r.status === "conflict");
+  if (c && / or /.test(c.rule)) return "Two final policies of equal standing set different rules (" + c.rule + "), and the record shows " + c.value + ", which passes one and fails the other.";
   if (c) return c.factIds.join(" and ") + " disagree on " + lc(c.label) + " (" + c.value + ") with equal authority, and no correction settles it.";
   const m = rs.find((r) => r.status === "missing");
   return "No official record proves " + (m ? lc(m.rule) : "every rule") + (m && m.factIds.length ? " (" + m.factIds.join(", ") + " leaves it open)" : "") + ".";

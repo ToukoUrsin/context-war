@@ -37,6 +37,7 @@ Bun.serve({
       if (req.method === "GET") return json(USAGE);
       if (req.method !== "POST") return json({ error: "use POST" }, 405);
       const body = await readBody(req);
+      if (typeof body === "string") return json({ error: "the request body is not valid JSON", ...USAGE }, 400);
       const r = answer(body);
       if (!r.evidence.length) return json({ case_id: r.case_id, error: "no documents found in the request", ...USAGE }, 400);
       const out: Record<string, unknown> = { case_id: r.case_id, decision: r.decision, evidence: r.evidence, explanation: r.explanation };

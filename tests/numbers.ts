@@ -37,7 +37,7 @@ function boot(a: number[], b: number[], iters = 5000) {
 }
 
 const engine = (c: any) => answer({ case_id: c.case_id, question: c.question, documents: c.documents });
-const out: any = { commit: process.env.GIT_COMMIT || (() => { try { return execSync("git rev-parse --short HEAD").toString().trim(); } catch { return "unknown"; } })(), measured_at: new Date().toISOString(), repo: "https://github.com/ToukoUrsin/context-war", sets: {}, baselines: {} };
+const out: any = { engine_commit: process.env.ENGINE_COMMIT || "unknown", commit: process.env.GIT_COMMIT || (() => { try { return execSync("git rev-parse --short HEAD").toString().trim(); } catch { return "unknown"; } })(), measured_at: new Date().toISOString(), repo: "https://github.com/ToukoUrsin/context-war", sets: {}, baselines: {} };
 for (const [name, cases] of [["dev", dev], ["heldout", held]] as const) {
   if (!cases.length) continue;
   const e = measure(cases, engine);

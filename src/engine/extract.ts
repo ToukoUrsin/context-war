@@ -6,6 +6,8 @@ const WORDNUM: Record<string, number> = { zero: 0, nil: 0, none: 0, no: 0, one: 
 const DIGITW: Record<string, string> = { zero: "0", one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9" };
 // "seven point two" -> "7.2"
 export function wordsToNumbers(s: string): string {
+  s = s.replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten)\s+(?=(?:or (?:above|more|higher|below|less|fewer)|and above|cgpa|year|years|backlogs?|arrears?|lpa)\b)/gi, (w) => ({ one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10" } as Record<string, string>)[w.trim().toLowerCase()] + " ");
+  s = s.replace(/\b(cgpa|gpa|attendance)(\s*(?:of|is|:|=|-)?\s*)(one|two|three|four|five|six|seven|eight|nine|ten)\b(?!\s+point)/gi, (_m, a: string, sep: string, w: string) => a + sep + ({ one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10" } as Record<string, string>)[w.toLowerCase()]);
   return s.replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten)\s+point\s+((?:zero|one|two|three|four|five|six|seven|eight|nine)(?:\s+(?:zero|one|two|three|four|five|six|seven|eight|nine))*)\b/gi,
     (_m, a: string, b: string) => (a.toLowerCase() === "ten" ? "10" : DIGITW[a.toLowerCase()]) + "." + b.split(/\s+/).map((w) => DIGITW[w.toLowerCase()]).join(""));
 }
@@ -36,7 +38,7 @@ export const ATTR_LABEL: Record<Attr, string> = {
 const RX = {
   cgpa: /\b(c\.?\s?g\.?\s?p\.?\s?a\.?|cgpi|c\.?p\.?i\.?|gpa|grade point average|aggregate grade|pointer)\b/i,
   backlog: /\b(backlogs?|arrears?|a\.?t\.?k\.?t\.?s?|back[- ]?papers?|supplementar(?:y|ies)|re-?appears?|kts?|failed (?:subjects?|papers?|courses?))\b/i,
-  backlogHistory: /\b(history of (?:any )?(?:backlogs?|arrears?)|(?:backlog|arrear)s? history|(?:dead|cleared|past|previous|total|cumulative) (?:backlogs?|arrears?)|ever (?:had|failed)|any backlogs? (?:in the past|ever)|(?:backlogs?|arrears?) (?:at any (?:time|point)|ever))\b/i,
+  backlogHistory: /\b((?:any |a )?history of (?:any )?(?:backlogs?|arrears?|kts?)|(?:backlog|arrear)s? history|(?:dead|cleared|past|previous|total|cumulative) (?:backlogs?|arrears?)|ever (?:had|failed)|any backlogs? (?:in the past|ever)|(?:backlogs?|arrears?) (?:at any (?:time|point)|ever))\b/i,
   attendance: /\battendance\b/i,
   ug: /\b((?:b\.?\s?tech|b\.?\s?e|ug|graduation|degree|b\.?\s?sc|bca|b\.?\s?com|engineering)\s+(?:aggregate|percentage|marks|programme)|aggregate (?:percentage|marks|score)|aggregate up to|ug programme|ug aggregate)\b/i,
   tenth: /\b(10th|tenth|class (?:x|10)\b|x(?:th)? (?:std|standard|class|board)|ssc|sslc|secondary school|matric(?:ulation)?)\b/i,
@@ -199,7 +201,7 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
       const history = (RX.backlogHistory.test(p) || /\b(ever|even if (?:since )?cleared|at any (?:time|point)|in the past|including cleared|cleared or not)\b/i.test(c)) && !/\b(active|current|live|pending|standing|outstanding|uncleared)\b/i.test(p);
       const attr: Attr = history ? "backlog_history" : "backlogs";
       if (/\b(no|zero|nil|without|free of|clear of|not (?:have|carry) any|none)\b[^.,]{0,40}\b(backlogs?|arrears?|atkt|kt|back[- ]?papers?)/i.test(p) || /\b(backlogs?|arrears?)\b[^.]{0,25}\b(not (?:allowed|permitted|accepted)|disqualif\w*|must be (?:zero|nil|cleared|none)|should be (?:zero|nil|cleared|none)|: ?(?:0|nil|none|zero))\b/i.test(p) || /\ball (?:backlogs?|arrears?) (?:must|should) (?:be )?cleared\b/i.test(p) || /\bany (?:backlog|arrear)\b[^.]{0,40}\bdisqualif/i.test(c)) { add(attr, "<=", 0, c); continue; }
-      if (/\b(with|having|carrying|who have|who has)\s+(?:any\s+)?(?:live|active|pending|standing|current|outstanding)?\s*(?:backlogs?|arrears?|kts?|atkts?)\b/i.test(p) && NEG_ELIG.test(c) && !/\d/.test(p.replace(/\b(?:kt|atkt)s?\b/gi, ""))) { add(attr, "<=", 0, c); continue; }
+      if (/\b(with|having|carrying|who have|who has)\s+(?:any\s+)?(?:history of\s+)?(?:live|active|pending|standing|current|outstanding)?\s*(?:backlogs?|arrears?|kts?|atkts?)\b/i.test(p) && NEG_ELIG.test(c) && !/\d/.test(p.replace(/\b(?:kt|atkt)s?\b/gi, ""))) { add(attr, "<=", 0, c); continue; }
       const n = pickNum(p, 0, (x) => !x.pct && Number.isInteger(x.v) && x.v <= 20);
       if (n) { let op = comparatorFor(p, 0, "<="); if (NEG_ELIG.test(c) && HAS_OP.test(p)) op = invert(op); else if (op === ">=" || op === ">") op = "<="; add(attr, op, n.v, c); continue; }
       const w = p.match(/\b(one|two|three|four|five)\b/i);
@@ -359,7 +361,7 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
       const historyOnly = (RX.backlogHistory.test(c) || (clearedCtx && !/\b(no|zero|nil|none)\b[^.,]{0,25}\b(active|current|pending|standing)/i.test(c))) && !(/\b(active|pending|standing|outstanding|uncleared|currently)\b[^.,]{0,15}\b(backlogs?|arrears?)\b\s*(?:[:=-]|count|is|are)?\s*(\d|one|two|three)/i.test(c));
       let count: number | "unknown" | null = null;
       const neverHad = /\bnever (?:had|have|has|carried|failed)\b[^.]{0,25}\b(backlogs?|arrears?|kts?)\b|\bnever failed\b/i.test(c);
-      const zero = neverHad || /\b(no|zero|nil|none|without|free of|clear of|not (?:have|carry) any|doesn't have any|does not have any)\b[^.]{0,30}\b(active |current |pending |live |standing |outstanding )?(backlogs?|arrears?|atkt|kt|back[- ]?papers?)/i.test(c) || /\b(backlogs?|arrears?|kts?)\b\s*(?:\([^)]*\))?\s*(?:[:=-]|count|status|is|are|stands at|now|are now|is now|reduced to|now at)?\s*(?:0\b|nil\b|none\b|zero\b|no\b)/i.test(c) || /\ball (?:backlogs?|arrears?)\b[^.]{0,20}\bcleared\b/i.test(c) || /\bcleared (?:all|every|his|her|the) (?:\w+ )?(?:backlogs?|arrears?)/i.test(c) || /\b(?:nil|zero|no) (?:standing |active |pending |live )?(?:backlogs?|arrears?|kts?)\b/i.test(c);
+      const zero = neverHad || /\b(no|zero|nil|none|without|free of|clear of|not (?:have|carry) any|doesn't have any|does not have any)\b[^.]{0,30}\b(active |current |pending |live |standing |outstanding )?(backlogs?|arrears?|atkt|kt|back[- ]?papers?)/i.test(c) || /\b(backlogs?|arrears?|kts?)\b\s*(?:\([^)]*\))?\s*(?:[:=-]|count|status|is|are|stands at|now|are now|is now|reduced to|now at)?\s*(?:0\b|nil\b|none\b|zero\b|no\b)/i.test(c) || /\ball (?:backlogs?|arrears?)\b[^.]{0,20}\bcleared\b/i.test(c) || /\bcleared (?:all|every|his|her|the) (?:\w+ )?(?:backlogs?|arrears?)/i.test(c) || /\b(?:nil|zero|no) (?:standing |active |pending |live )?(?:backlogs?|arrears?|kts?)\b/i.test(c) || /\b(?:backlogs?|arrears?|kts?)\b[^.;]{0,60}?[:=-]\s*(?:nil|none|zero|0|no)\b\.?\s*$/i.test(c) || /\b(?:backlogs?|arrears?)\s+(?:pending|outstanding|standing|active)\s*(?:[:=-]|is|are)?\s*(?:nil|none|zero|0)\b/i.test(c);
       const corr = isCorrection || /\b(correct|revis|amend|updat|instead|wrong|error)\w*/i.test(c) ? correctedNumber(c, nums) : undefined;
       if (corr && Number.isInteger(corr.v)) count = corr.v;
       else if (zero) count = 0;
@@ -419,7 +421,12 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
     if (/\binternship\b/i.test(c)) { if (/\b(no internship|not (?:yet )?(?:completed|verified|done)|pending|incomplete|unverified|awaited|not submitted)\b/i.test(c)) add("internship", /\b(pending|awaited|unverified|not (?:yet )?verified)\b/i.test(c) ? "unknown" : false, c); else if (/\b(completed|verified|done|certificate)\b/i.test(c)) add("internship", true, c); }
     if (/\blateral[- ]entry\b/i.test(c)) add("lateral", /\b(not|no)\b[^.]{0,15}lateral/i.test(c) ? false : true, c);
     { const dg = degreesIn(c); if (dg.length === 1 && /\b(enrol\w*|student|studying|programme|program|pursuing|admitted|registrar|degree)\b/i.test(c)) add("degree", dg, c); }
-    if (RX.gap.test(c)) { const zero = /\b(no|zero|nil|without)\b[^.]{0,25}gap/i.test(c) || /\bgap\b[^.]{0,20}?(?:[:=-]|is|of)?\s*(?:none|nil|no|zero|0)\b/i.test(c); const n = numbersIn(c).filter((x) => x.v <= 10 && !(x.v >= 1900)); if (zero) add("gap", 0, c); else if (n.length) add("gap", n[0].v, c); }
+    if (RX.gap.test(c) || /\bgap of\b/i.test(c)) {
+      const zero = /\b(no|zero|nil|without)\b[^.]{0,25}gap/i.test(c) || /\bgap\b[^.]{0,20}?(?:[:=-]|is|of)?\s*(?:none|nil|no|zero|0)\b/i.test(c);
+      const yr = c.match(/\bgap\b[^.;]{0,25}?(\d{1,2}(?:\.\d)?)\s*(?:years?|yrs?)\b/i) || c.match(/(\d{1,2}(?:\.\d)?)[- ]?(?:years?|yrs?)(?:'s)?\s+(?:of\s+)?(?:education(?:al)?\s+)?gap\b/i);
+      if (zero) add("gap", 0, c); else if (yr) add("gap", parseFloat(yr[1]), c);
+      else { const ys = [...c.matchAll(/\b(19|20)\d\d\b/g)].map((m) => +m[0]); if (/\bgap\b/i.test(c) && ys.length === 2) add("gap", Math.max(0, Math.abs(ys[1] - ys[0]) - 1 + (/\bbetween\b/i.test(c) ? 0 : 0)), c); }
+    }
     for (const a of ["cgpa", "attendance", "backlogs", "tenth", "twelfth", "diploma"] as Attr[]) if ((a === "cgpa" && RX.cgpa.test(c)) || (a === "attendance" && RX.attendance.test(c)) || (a === "backlogs" && RX.backlog.test(c)) || (a === "tenth" && RX.tenth.test(c)) || (a === "twelfth" && RX.twelfth.test(c)) || (a === "diploma" && RX.diploma.test(c))) lastNumAttr = a;
     if (RX.disciplinary.test(c)) { if (/\b(no|nil|none|clean|without|not (?:been )?(?:subject|involved))\b/i.test(c) || /\b(closed|dismissed|withdrawn|revoked|cleared|exonerated)\b/i.test(c)) add("disciplinary", false, c); else add("disciplinary", true, c); }
     if (RX.dues.test(c)) { if (/\b(no[- ]dues|no (?:pending|outstanding) (?:fees?|dues)|dues (?:cleared|paid|nil)|cleared (?:all )?(?:fees?|dues)|nil dues)\b/i.test(c)) add("dues", false, c); else add("dues", true, c); }
