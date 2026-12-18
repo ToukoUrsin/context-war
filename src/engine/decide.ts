@@ -54,20 +54,26 @@ function isUnofficial(d: Doc): boolean {
   if (/\b(submitted|uploaded|sent|written|prepared) by\s+[A-Z][a-z]+/.test(d.title) && !OFFICE.test(d.title)) return true;
   if (MESSAGEY_TYPE.test(head) && !OFFICE.test(head)) return true;
   if (/^(hi|hello|dear|respected|sir|ma'am|madam)\b/i.test(body) && !OFFICE.test(head)) return true;
-  if (/\b(I am|I'm|I have|I've|my (?:cgpa|gpa|backlogs?|attendance|marks|result)|please (?:consider|allow|let me))\b/.test(body) && !OFFICE.test(head)) return true;
+  if (/\b(I am|I'm|I have|I've|[Mm]y (?:cgpa|CGPA|gpa|GPA|backlogs?|attendance|marks|result|branch|offer)|[Pp]lease (?:consider|allow|let me|add me))\b/.test(body) && !OFFICE.test(head)) return true;
+  const opener = body.match(/^\W*(?:chat|email|e-mail|mail|message|whatsapp|sms|text|note|letter|post|dm|comment|request|appeal|forward(?:ed)?)\b[^:]{0,90}/i);
+  if (opener && !OFFICE.test(opener[0])) return true;
   if (!head && UNOFFICIAL.test(body) && !OFFICE.test(body)) return true;
   if (/\b(claims?|claimed|says|said|told|insists|apparently|supposedly|heard that|according to (?:him|her|them|the student))\b/i.test(body) && !OFFICE.test(head + " " + body.slice(0, 60))) return true;
   return false;
 }
 
 function isDraft(d: Doc): boolean {
-  const head = (d.title + " " + d.type + " " + d.meta).toLowerCase();
-  const lead = d.text.slice(0, 80);
-  const finalSignal = /\b(final|approved|ratified|official notice|in force|effective)\b/i.test(head + " " + lead) || /\b(supersedes|replaces|overrides)\b[^.]{0,40}\b(draft|earlier|previous|old)/i.test(d.text);
-  const draftHead = DRAFT.test(head) && !/\b(supersedes|replaces)\b[^.]{0,30}draft/i.test(head);
-  const draftLead = /^\W*(draft|proposed|tentative|provisional|working draft|for discussion|old|outdated|superseded|withdrawn)\b/i.test(lead) || /\b(this is a draft|draft (?:for|under) (?:discussion|review|comment)|not (?:yet )?(?:approved|final)|do not circulate|has been (?:withdrawn|superseded|replaced)|no longer (?:valid|applies|in force)|is superseded)\b/i.test(d.text);
-  if (finalSignal && !draftHead && !/^\W*draft\b/i.test(lead)) return false;
-  return draftHead || draftLead;
+  const head = (d.title + " " + d.type + " " + d.meta);
+  const lead = d.text.slice(0, 110);
+  // phrases that mention a draft only to replace it are final signals
+  const strip = (s: string) => s.replace(/\b(supersed\w*|replac\w*|overrid\w*|in place of|instead of)\b[^.;]{0,40}\bdraft\w*/gi, " FINAL ").replace(/\bnot (?:yet )?(?:final|approved|official)\b|\bnon-?final\b|\bpre-?final\b/gi, " DRAFTMARK ");
+  const h = strip(head), l = strip(lead), all = strip(d.text);
+  const DR = /\b(draft|proposed|tentative|provisional|preliminary|for (?:discussion|comments?|review|feedback)|under (?:review|discussion|consideration)|do not circulate|working copy|DRAFTMARK|superseded|outdated|obsolete|withdrawn|old version|previous version|earlier version|deprecated|rescinded|no longer (?:valid|applies|applicable|in force)|archived|expired|cancelled|v0\.\d)\b/gi;
+  const FI = /\b(final|FINAL|approved|ratified|published|notified|in force|effective|official notice)\b/gi;
+  const ds = (h.match(DR)?.length ?? 0) * 2 + (l.match(DR)?.length ?? 0) * 2 + (all.match(/\b(this (?:is a )?draft|has been (?:withdrawn|superseded|replaced)|is superseded|stands withdrawn)\b/gi)?.length ?? 0) * 2;
+  const fs = (h.match(FI)?.length ?? 0) * 2 + (l.match(FI)?.length ?? 0) * 2;
+  if (ds === 0) return false;
+  return ds > fs || (ds === fs && DR.test(h));
 }
 
 function policyScore(d: Doc): number {

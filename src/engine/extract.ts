@@ -202,9 +202,9 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
       else if (REQ_RX.test(c) || /\bonly\b/i.test(c)) add("batch", "in", years, c);
     }
     // branch
-    if (!perBranch && (RX.branch.test(c) || /\b(open (?:only )?(?:to|for)|only for|students of)\b/i.test(c))) {
+    if (!perBranch && (RX.branch.test(c) || /\b(open (?:only )?(?:to|for)|only for|students of|hiring from|recruit(?:ing|s)? from)\b/i.test(c) || (/\b(BE|BTech|B\.?E|B\.?Tech|MTech|MCA)\b/.test(c) && branchesIn(c).length >= 1))) {
       const br = branchesIn(c);
-      if (br.length && (REQ_RX.test(c) || /\b(open|only|eligible branches|branches)\b/i.test(c))) {
+      if (br.length && (REQ_RX.test(c) || /\b(open|only|eligible branches|branches|hiring from|recruit\w* from)\b/i.test(c) || br.length >= 2)) {
         if (/\b(all branches|any branch|every branch|all (?:engineering )?disciplines|all streams)\b/i.test(c) && !/\b(except|other than|excluding)\b/i.test(c)) { /* no constraint */ }
         else if (/\b(except|other than|excluding|not (?:open|eligible|allowed)|barred|cannot)\b/i.test(c)) add("branch", "notin", br, c);
         else add("branch", "in", br, c);
@@ -331,7 +331,7 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean): Fact[] {
       else if (/\b(withdrawn|revoked|rescinded|cancelled|declined)\b/i.test(c)) add("placed", false, c);
       else { const lpa = c.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?|l\.p\.a)/i); out.filter((f) => f.attr === "placed").forEach(() => 0); add("placed", true, c); const f = out.find((x) => x.attr === "placed"); if (f && lpa) f.extra = parseFloat(lpa[1]); }
     }
-    if (RX.gap.test(c)) { const zero = /\b(no|zero|nil|without)\b[^.]{0,25}gap/i.test(c); const n = numbersIn(c).filter((x) => x.v <= 10); if (zero) add("gap", 0, c); else if (n.length) add("gap", n[0].v, c); }
+    if (RX.gap.test(c)) { const zero = /\b(no|zero|nil|without)\b[^.]{0,25}gap/i.test(c) || /\bgap\b[^.]{0,20}?(?:[:=-]|is|of)?\s*(?:none|nil|no|zero|0)\b/i.test(c); const n = numbersIn(c).filter((x) => x.v <= 10 && !(x.v >= 1900)); if (zero) add("gap", 0, c); else if (n.length) add("gap", n[0].v, c); }
     for (const a of ["cgpa", "attendance", "backlogs", "tenth", "twelfth", "diploma"] as Attr[]) if ((a === "cgpa" && RX.cgpa.test(c)) || (a === "attendance" && RX.attendance.test(c)) || (a === "backlogs" && RX.backlog.test(c)) || (a === "tenth" && RX.tenth.test(c)) || (a === "twelfth" && RX.twelfth.test(c)) || (a === "diploma" && RX.diploma.test(c))) lastNumAttr = a;
     if (RX.disciplinary.test(c)) { if (/\b(no|nil|none|clean|without|not (?:been )?(?:subject|involved))\b/i.test(c) || /\b(closed|dismissed|withdrawn|revoked|cleared|exonerated)\b/i.test(c)) add("disciplinary", false, c); else add("disciplinary", true, c); }
     if (RX.dues.test(c)) { if (/\b(no[- ]dues|no (?:pending|outstanding) (?:fees?|dues)|dues (?:cleared|paid|nil)|cleared (?:all )?(?:fees?|dues)|nil dues)\b/i.test(c)) add("dues", false, c); else add("dues", true, c); }
