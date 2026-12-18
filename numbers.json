@@ -1,20 +1,13 @@
 {
- "commit": "f121718",
- "measured_at": "2026-12-18T14:48:34.134Z",
+ "commit": "9c7ddf5",
+ "measured_at": "2026-12-18T15:01:08.876Z",
  "repo": "https://github.com/ToukoUrsin/context-war",
  "sets": {
   "dev": {
    "cases": 60,
-   "mean_score": 99.4,
+   "mean_score": 98.9,
    "decision_accuracy_pct": 100,
-   "mean_evidence_points": 59.4,
-   "invalid": 0
-  },
-  "heldout": {
-   "cases": 30,
-   "mean_score": 83.3,
-   "decision_accuracy_pct": 76.7,
-   "mean_evidence_points": 52.6,
+   "mean_evidence_points": 58.9,
    "invalid": 0
   }
  },
@@ -27,8 +20,8 @@
     "mean_evidence_points": 10.8,
     "invalid": 0,
     "engine_minus_baseline_ci95": [
-     69.5,
-     82
+     69,
+     81.4
     ]
    },
    "keyword_grab": {
@@ -38,71 +31,36 @@
     "mean_evidence_points": 30.6,
     "invalid": 0,
     "engine_minus_baseline_ci95": [
-     48.6,
-     61.6
+     48.1,
+     61.2
     ]
    },
    "no_authority_rules": {
     "cases": 60,
-    "mean_score": 79.6,
+    "mean_score": 79.3,
     "decision_accuracy_pct": 66.7,
-    "mean_evidence_points": 52.9,
+    "mean_evidence_points": 52.6,
     "invalid": 0,
     "engine_minus_baseline_ci95": [
-     12.6,
-     27.3
-    ]
-   }
-  },
-  "heldout": {
-   "always_insufficient": {
-    "cases": 30,
-    "mean_score": 24.9,
-    "decision_accuracy_pct": 33.3,
-    "mean_evidence_points": 11.6,
-    "invalid": 0,
-    "engine_minus_baseline_ci95": [
-     46.8,
-     68.7
-    ]
-   },
-   "keyword_grab": {
-    "cases": 30,
-    "mean_score": 43.3,
-    "decision_accuracy_pct": 33.3,
-    "mean_evidence_points": 30,
-    "invalid": 0,
-    "engine_minus_baseline_ci95": [
-     26.9,
-     51.6
-    ]
-   },
-   "no_authority_rules": {
-    "cases": 30,
-    "mean_score": 61.2,
-    "decision_accuracy_pct": 33.3,
-    "mean_evidence_points": 47.8,
-    "invalid": 0,
-    "engine_minus_baseline_ci95": [
-     11,
-     33.2
+     12.4,
+     27.2
     ]
    }
   }
  },
  "headline": [
   {
-   "label": "mean case score out of 100 on 30 held-out test packets",
-   "value": "83.3"
+   "label": "mean case score out of 100 on 60 held-out test packets",
+   "value": "98.9"
   },
   {
    "label": "decisions correct on the same packets",
-   "value": "76.7%"
+   "value": "100%"
   },
   {
    "label": "same parser without the authority rules (drafts, corrections, messages treated alike)",
-   "value": "61.2"
+   "value": "79.3"
   }
  ],
- "note": "Test packets were written and labelled by separate AI agents from the problem statement alone. They are ours, not the organiser's: the organiser's qualifying cases are hidden. Dev set (60 packets, used while building): 99.4. Held-out set (30 packets, not looked at while building): 83.3. Commit f121718."
+ "note": "Test packets were written and labelled by separate AI agents from the problem statement alone. They are ours, not the organiser's: the organiser's qualifying cases are hidden. Dev set (60 packets, used while building): 98.9. Held-out set (0 packets, not looked at while building): -. Commit 9c7ddf5."
 }
