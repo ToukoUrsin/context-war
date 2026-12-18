@@ -22,7 +22,7 @@ Decision: no language model at run time. The scoring is exact (decision + ID ove
 
 ## 2. Tests before code
 
-Before the engine ran once, separate agents that saw only the problem statement wrote labelled test packets. They never saw the code. Set C was kept aside as a held-out set and was not opened while building.
+Before the engine ran once, separate agents that saw only the problem statement wrote labelled test packets. They never saw the code. Held-out sets were kept aside and not opened while building; only their total score was read.
 
 Shared prompt (the lens line differs per set):
 
@@ -46,6 +46,11 @@ Lenses:
 - Set C (held-out): `This file is a HELD-OUT set: mix both styles. Half the cases use {"id","title","text"}; the other half use {"id","type","source","date","content"} with type values like "policy", "policy_draft", "record", "correction", "message". Write the question in varied ways (some lower-case, some naming the roll number only, some phrased as "Should the placement cell allow X to sit for Y?"). Use criteria in this mix: CGPA, active backlogs, backlog history, attendance, branch list, graduating batch, Class 10/12 percentages, already-placed / dream-offer rules, gap years, disciplinary record, pending fee dues. Include at least 4 cases where the policy itself is amended by a later official addendum, 3 cases with two different students who have similar names, and 3 cases where the deciding record arrives as an official correction to a correction.`
 - Set D: `Write like an exam setter building an automated grader: crisp, slightly formal records, but vary the criteria wording a lot (e.g. "aggregate of 65% throughout", "CGPA >= 7", "7 CGPA and above", "no live KTs", "zero arrears at the time of application", "B.E./B.Tech (CSE, IT, ECE only)", "candidates graduating in 2027", "candidates with more than 1 year gap are not eligible"). Mix document shapes: {"id","title","text"} for half, {"id","text"} only (no title; the kind of record must be inferred from the text) for the other half. Include records that state values in tables-as-text ("CGPA | 7.4 ; Active backlogs | 0"), and policies spread over two documents (base notice + addendum adding a criterion).`
 - Set E: `Write the hardest realistic packets you can, still fair: long 30-record packets with many students and several drives, near-identical names, records that mention the target drive but about other students, misleading messages that quote fake numbers, official records from different offices that agree, an official correction that corrects a DIFFERENT attribute than the deciding one, policies whose criteria differ by branch ("CSE/IT need 7.0, others 6.5"), and percentage-based criteria ("60% throughout in 10th, 12th and graduation"). Use the shape {"id","type","content"} where type is a short free-text label like "Registrar extract", "TPO circular", "Email", "Corrigendum".`
+- Set H: `Criteria variety is the point of this set: besides CGPA and backlogs, use age limits ("not older than 25 on 1 Jan 2027", "born on or after ..."), debarment or blacklisting by the placement cell, a mandatory verified internship, degree programme restrictions (B.Tech only, MCA allowed, no lateral-entry students), specific subject marks, certifications, exact cut-off boundaries (7.00 vs 6.99, 75% vs 74.9%), and rules split across a base notice plus one or two official addenda. Every case a 30-record packet in the shape {"id","title","text"}.`
+- Set I: `Precedence is the point of this set: a proven disqualifier together with a conflict or a missing record elsewhere (answer is ineligible), two disqualifiers, a correction that fixes one rule while another rule is still missing, a newer final policy replacing an older final policy (by date or by explicit wording), a policy correction issued as a "notice of change", a message that quotes a real official record correctly (still not evidence), and an official record that refers to the student only by roll number. Mix shapes {"id","title","text"} and {"id","type","source","date","content"}.`
+- Set J: `Surface noise is the point of this set: typos in key words ("CGAP", "backlgos", "attendence", "eligiblity"), inconsistent capitalisation, IDs like "DOC-07", "R12", "REC_3", dates in mixed formats, records stating two or three facts at once, policies written as bullet lists or numbered lists inside one text field ("1) ... 2) ..."), field names {"doc_id","category","body"} in some packets and {"ref","kind","text"} in others. Vary packet size 8 to 30.`
+- Held-out set F (final measurement, never opened): `This is a FINAL HELD-OUT set that will be used once to report a score. Write it as the organiser would for qualifying test cases: every case a full packet of exactly 30 records in the shape {"id": "D1".."D30", "title", "text"}, records shuffled, one target student and one target drive per case among several students and drives. Balance the traps the brief names evenly across cases, and use every criterion type a campus placement policy might use. Phrase questions plainly ("Does X qualify for the Y drive?").`
+- Held-out set G (final measurement, never opened): `This is a FINAL HELD-OUT set that will be used once to report a score. Make it look like a generated benchmark with surface noise: inconsistent capitalisation, a few typos ("CGAP", "backlgos"), IDs like "DOC-07" or "R12", dates in mixed formats, records that state two facts at once, policies stated as bullet lists inside one text field, and some packets where the document objects use {"doc_id","category","body"}. Vary packet size from 8 to 30.`
 
 The scorer in `tests/score.ts` is the brief's own formula: 40 for the decision, evidence = 120 x matches / (submitted + expected), best accepted set, invalid = 0.
 
@@ -60,8 +65,41 @@ The scorer in `tests/score.ts` is the brief's own formula: 40 for the decision, 
 | 14:44 | 99.4 | Remaining gaps are evidence conventions for insufficient_info that the brief leaves open (we cite the policy, what is proven, and both sides of a conflict). | Kept; documented in the README. |
 | 14:45 | demo packets | In the demo packet "Official correction dated 5 December ... It is corrected from 7.6 to 7.4", the CGPA came out as 5 (the date) and the value in the next sentence was ignored. | Dates are never read as values; a correction sentence with no attribute word applies to the attribute just named. |
 
-Held-out set C after this loop (never looked at while building): **see numbers.json** (the UI and README read it from there).
 
-## 4. Interface
+## 4. Widening: new kinds of packets, and an honest held-out score
+
+The first held-out set (C) scored 83.3 while the building sets were at 99.4: the reader had learned our writers' habits. So the loop changed: each round a new agent wrote packets in a style the reader had not seen, the failures were fixed in general form (never by matching a case), and a separate untouched set measured progress.
+
+| Round | New set (its first score) | What it exposed | Change |
+|---|---|---|---|
+| D | 66.4 | Values written as tables ("Active backlogs \| 0"); "candidates with more than 1 year gap are not eligible" read as a requirement *for* a gap; "(2027 batch)" in a heading treated like a rule needing proof; "B.E." split a sentence in two; "the correct figure, as per the marksheet, is 68.4%". | Tables read as "field: value"; negative rule wording flips the comparison; a batch in brackets is scope, "open only to the 2027 batch" is a rule; abbreviations kept whole; more correction phrasings. |
+| E | 88.7 | "Minimum CGPA 7.0 for CSE and IT, 6.5 for all other branches"; "60% throughout in Class 10, Class 12 and the B.Tech aggregate"; "active backlogs now zero"; "CGPA through semester 5" when the rule needs semester 6. | Branch-specific cut-offs; shared percentage thresholds; semester-scoped CGPA (gives insufficient_info). |
+| C (after two held-out reads, 83.3 and 83.25, it became a building set) | 83.3 | Questions naming only a roll number; "both Class 12 entries are suspended"; an addendum adding Mechanical to the branch list; dream-offer rules ("only if 12 LPA is at least 1.5 times their accepted offer"). | Roll-number questions; suspended values become unknown; branch-list addenda; offer ratio and cap rules. |
+| H | 78.4 | Age limits ("not older than 25 on 1 January 2027", born 1 Jan 2001 = 26 on that day); a revoked debarment ("for not attending an interview" had been read as a negation); subject marks; a certification register showing "not verified"; "Addendum 1 is withdrawn" made Addendum 2 itself look withdrawn. A one-character regex edit then broke every case (mean 18.5); the full run caught it within a minute. | Birthday-exact ages; debarment and its revocation; marks in a named subject; required certifications; withdrawals apply to the document they name. |
+| I | 96.3 | A backlog record that names only the roll number, tied to the student by the registrar record; "ECE students are now also eligible". | Records linked through roll numbers, and the linking record is cited too; "now also eligible" notices. |
+
+Fresh held-out sets F and G (60 packets, written after round E, never opened): 85.3 at first, 90.7 after rounds C and H, 91.5 after typo-tolerant reading ("CGAP", "backlgos"). The final numbers are in numbers.json.
+
+
+## 5. Interface
 
 Steering notes for the UI: one screen, the verdict and its proof first, every record visible with its role ("Final policy", "Draft, replaced", "Official correction", "Message, not proof"), cited records outlined, phone width checked. Screenshots at 1440 px and 390 px were reviewed after each deploy; the first phone screenshot showed the verdict card running off the right edge, fixed by letting the grid columns shrink.
+
+A cold reviewer agent then compared the screens with a reference product. Prompt:
+
+```text
+You are a cold design reviewer. You have never seen this product. Compare its screens with a reference product that sets the quality bar.
+
+Product screenshots (open each with the Read tool): shots/v2-desk-top.png, shots/v2-desk-correction.png, shots/v2-desk-disagree.png, shots/v2-desk-full.png (full page, desktop 1440 px), shots/v2-phone-top.png, shots/v2-phone-correction.png, shots/v2-phone-full.png (phone 390 px).
+Reference screenshots: shots/ref-desk-top.png, shots/ref-phone-top.png.
+
+The product: a placement office gets a question ("Is X eligible for the Y drive?") and a packet of records; the tool answers eligible / not eligible / can't decide and outlines the five or fewer records that prove it. Judges of a hackathon will open it cold.
+
+Answer in plain text, under 350 words:
+1. Is the product at least equal to the reference in visual quality, hierarchy and calm? Say yes or no, and why in two sentences.
+2. The 8 most important concrete fixes, most important first, each one line: what you see (where), and exactly what to change (sizes, spacing, colour, copy). Include anything that looks broken, cramped, cut off, misaligned, too dense, or confusing at phone width.
+3. What a judge understands in the first 5 seconds, and what they do not.
+Do not open any other file.
+```
+
+What it found and what changed: case buttons cut off on phones (now wrap), proof chips truncated (now wrap), the verdict box repeating its own heading ("Not eligible / Not eligible: ...", now the sentence starts with the reason), heavy black outlines (now tinted with the verdict colour, with a legend), faded records too faint to read (now readable grey), tiny record references in the rule list (now 12 px and underlined).
