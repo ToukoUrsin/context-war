@@ -4,7 +4,7 @@
 
 - Live: https://hk-klymb-ai-hackathon-202.fly.dev
 - API: `POST https://hk-klymb-ai-hackathon-202.fly.dev/api/context-war`
-- Deployed commit: <!--commit-->`9c7ddf5` (also at `/health`)<!--/commit-->
+- Deployed commit: <!--commit-->`cd211e8` (also at `/health`)<!--/commit-->
 - Problem: Klymb Vibe Code Hackathon 2026, Problem 1 "Context War"
 
 ## Inputs and outputs
@@ -50,18 +50,18 @@ Scored with the brief's own case formula (40 for the decision; evidence = 120 x 
 <!--numbers-->
 | Set | Packets | Mean case score (of 100) | Decisions correct | Invalid responses |
 |---|---|---|---|---|
+| Held-out (never opened while building) | 60 | 91.5 | 90% | 0 |
+| Used while building | 210 | 99.3 | 100% | 0 |
 
-| Dev A+B (used while building) | 60 | 98.9 | 100% | 0 |
-
-Cheaper alternatives on the dev set (engine minus alternative, bootstrap 95% interval):
+Cheaper alternatives on the held-out set (engine minus alternative, bootstrap 95% interval):
 
 | Alternative | Mean case score | Engine minus it (95% CI) |
 |---|---|---|
-| Always answer insufficient_info, cite the policy | 23.5 | 69 to 81.4 |
-| Say eligible, cite records naming the student | 44 | 48.1 to 61.2 |
-| Same reader, authority rules off (drafts, corrections, messages treated alike) | 79.3 | 12.4 to 27.2 |
+| Always answer insufficient_info, cite the policy | 30.1 | 53 to 70 |
+| Say eligible, cite records naming the student | 50.8 | 30.5 to 49 |
+| Same reader, authority rules off (drafts, corrections, messages treated alike) | 69.6 | 14.4 to 29.7 |
 
-Measured on commit 9c7ddf5 at 2026-12-18T15:01:08.876Z.
+Measured on commit cd211e8 at 2026-12-18T15:16:13.640Z.
 <!--/numbers-->
 
 The test packets are ours, not the organiser's: separate AI agents wrote and labelled them from the problem statement alone, before the engine ran (prompts in [PROMPTS.md](PROMPTS.md)). Sets in `tests/cases/` were used while building. Sets in `tests/heldout/` were never opened while building; set C started as held-out and became a building set after it had been measured twice (83.3, then 83.25).
