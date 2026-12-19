@@ -40,7 +40,7 @@ const RX = {
   backlog: /\b(backlogs?|arrears?|a\.?t\.?k\.?t\.?s?|back[- ]?papers?|supplementar(?:y|ies)|re-?appears?|kts?|failed (?:subjects?|papers?|courses?))\b/i,
   backlogHistory: /\b((?:any |a )?history of (?:any )?(?:backlogs?|arrears?|kts?)|(?:backlog|arrear)s? history|(?:dead|cleared|past|previous|total|cumulative) (?:backlogs?|arrears?)|ever (?:had|failed)|any backlogs? (?:in the past|ever)|(?:backlogs?|arrears?) (?:at any (?:time|point)|ever))\b/i,
   attendance: /\battendance\b/i,
-  ug: /\b((?:in|of)\s+(?:the\s+)?(?:ug|u\.g\.|under-?graduation|graduation|degree)\b|aggregate(?=\s*(?:>=|≥|of|:|-)?\s*\d+(?:\.\d+)?\s*%)|graduation|(?:b\.?\s?tech|b\.?\s?e|ug|graduation|degree|b\.?\s?sc|bca|b\.?\s?com|engineering)\s+(?:aggregate|percentage|marks|programme)|aggregate (?:percentage|marks|score)|aggregate up to|ug programme|ug aggregate)\b/i,
+  ug: /\b((?<=\d\s*%\s*)aggregate|aggregate\s+(?:in|of)\s+(?:the\s+)?(?:b\.?\s?tech|b\.?\s?e|ug|degree|graduation)|(?:in|of)\s+(?:the\s+)?(?:ug|u\.g\.|under-?graduation|graduation|degree)\b|aggregate(?=\s*(?:>=|≥|of|:|-)?\s*\d+(?:\.\d+)?\s*%)|graduation|(?:b\.?\s?tech|b\.?\s?e|ug|graduation|degree|b\.?\s?sc|bca|b\.?\s?com|engineering)\s+(?:aggregate|percentage|marks|programme)|aggregate (?:percentage|marks|score)|aggregate up to|ug programme|ug aggregate)\b/i,
   tenth: /\b(10th|tenth|class (?:x|10)\b|x(?:th)? (?:std|standard|class|board)|ssc|sslc|secondary school|matric(?:ulation)?)\b/i,
   twelfth: /\b(12th|twelfth|class (?:xii|12)\b|xii(?:th)?|hsc|higher secondary|intermediate|puc|pre-university|senior secondary)\b/i,
   diploma: /\bdiploma\b/i,
@@ -386,7 +386,8 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
         else if (/\b(has|have|having|with|carries|carrying|had)\b[^.]{0,25}\b(?:an? )?(?:active |pending |current )?(backlog|arrear)\b/i.test(c)) count = 1;
         else if (/\b(pending|active|outstanding|uncleared)\b[^.]{0,15}\b(backlog|arrear)s?\b\s+in\b/i.test(c)) count = 1;
         else if (/\b(backlog|arrear|atkt|kt)s?\b\s+in\b/i.test(c)) count = 1;
-        else if (/\b(?:atkt|kt|backlog|arrear)s?\b\s*(?:status\s*:?\s*)?(?:pending|outstanding|not cleared|uncleared)\b/i.test(c) || /\b(?:atkt|kt)s?\b[^.]{0,60}\bnot cleared\b/i.test(c)) count = 1;
+        else if (/\b(?:atkt|kt|backlog|arrear)s?\b\s*(?:status\s*:?\s*)?(?:pending|outstanding|not cleared|uncleared)\b/i.test(c) || /\b(?:atkt|kt|backlog|arrear)s?\b[^.]{0,80}\bnot (?:yet )?cleared\b/i.test(c)) { const k = c.match(/\b(\d{1,2})\s+(?:subjects?|papers?|courses?)\b/i); count = k ? +k[1] : 1; }
+        else if (/\b(?:atkt|kt|backlog|arrear)s?\b[^.]{0,80}\b(\d{1,2})\s+(?:subjects?|papers?|courses?)\b[^.]{0,30}\bpending\b/i.test(c)) { count = +c.match(/\b(\d{1,2})\s+(?:subjects?|papers?|courses?)\b/i)![1]; }
         else { const hm = c.match(/\b(?:backlog|arrear)s?\s+history\s*[:=-]?\s*(\d+|none|nil|zero)\b/i); if (hm) count = /^\d+$/.test(hm[1]) ? +hm[1] : 0; }
       }
       if (count == null && pendingWord.test(c)) count = "unknown";
@@ -439,7 +440,7 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
     if (/\binternship\b/i.test(c)) { if (/\b(no internship|not (?:yet )?(?:completed|verified|done)|pending|incomplete|unverified|awaited|not submitted)\b/i.test(c)) add("internship", /\b(pending|awaited|unverified|not (?:yet )?verified)\b/i.test(c) ? "unknown" : false, c); else if (/\b(completed|verified|done|certificate)\b/i.test(c)) add("internship", true, c); }
     if (/\blateral[- ]entry\b/i.test(c)) add("lateral", /\b(not|no)\b[^.]{0,15}lateral/i.test(c) ? false : true, c);
     { const dg = degreesIn(c); if (dg.length === 1 && /\b(enrol\w*|student|studying|programme|program|pursuing|admitted|registrar|degree)\b/i.test(c)) add("degree", dg, c); }
-    if (RX.gap.test(c) || /\bgap of\b/i.test(c)) {
+    if (RX.gap.test(c) || /\bgap of\b|\bgap\s*[:=-]/i.test(c)) {
       const zero = /\b(no|zero|nil|without)\b[^.]{0,25}gap/i.test(c) || /\bgap\b[^.]{0,20}?(?:[:=-]|is|of)?\s*(?:none|nil|no|zero|0)\b/i.test(c);
       const yr = c.match(/\bgap\b[^.;]{0,25}?(\d{1,2}(?:\.\d)?)\s*(?:years?|yrs?)\b/i) || c.match(/(\d{1,2}(?:\.\d)?)[- ]?(?:years?|yrs?)(?:'s)?\s+(?:of\s+)?(?:education(?:al)?\s+)?gap\b/i);
       if (zero) add("gap", 0, c); else if (yr) add("gap", parseFloat(yr[1]), c);

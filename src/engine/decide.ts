@@ -20,7 +20,7 @@ const FINAL = /\b(final|approved|ratified|published|notified|current|effective|c
 const CORRECTION = /\b(supplementary (?:exam(?:ination)?|result)s?[^.]{0,60}\b(?:cleared|passed)|(?:cleared|passed)[^.]{0,60}\bsupplementary|update to|official update|superseding|supersedes|reset to|revoked|rescinded|withdrawn|correction|corrected|corrigendum|errat\w*|amend\w*|rectif\w*|revised (?:record|entry|transcript|marks?|grade|cgpa|result)|updated (?:record|entry|transcript|marks?|grade|cgpa|result)|re-?evaluat\w*|revaluat\w*|supersed\w*|replaces|in place of|instead of|wrongly|incorrectly|clerical error|typo|data entry error|should (?:read|have been))\b/i;
 const POLICY_HINT = /\b(eligible branches|polic(?:y|ies)|criteria|eligibility|circular|notice|notification|guidelines?|rules?|job description|jd|drive (?:details|requirements|announcement)|hiring (?:criteria|requirements)|recruitment (?:drive|notice))\b/i;
 
-const STOP = new Set(["Does", "Do", "Is", "Are", "Can", "Could", "Should", "Will", "Would", "May", "Might", "Has", "Have", "Was", "Were", "The", "A", "An", "For", "To", "Of", "In", "On", "At", "By", "And", "Or", "Not", "Which", "What", "Who", "Whether", "Check", "Please", "Tell", "Decide", "Determine", "Verify", "Confirm", "Student", "Students", "Drive", "Placement", "Campus", "Company", "Eligible", "Eligibility", "Qualify", "Qualifies", "Apply", "Sit", "Interview", "Round", "Final", "Policy", "Record", "Records", "CGPA", "GPA", "Mr", "Ms", "Mrs", "Dr", "Miss", "I", "Given", "Based", "As", "Per", "B", "Tech", "Ltd", "Pvt", "Inc", "Technologies", "Solutions", "Labs", "Systems", "Software", "Services", "Corp", "Group", "Hiring", "Recruitment", "Program", "Programme", "Batch", "Branch", "Dec", "Jan", "Feb", "Mar", "Apr", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "December", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "SDE", "Engineer", "Analyst", "Role", "Intern", "Internship", "Trainee", "Graduate", "Associate", "Developer", "Under", "With", "From", "This", "That", "If", "Then", "Into", "Their", "His", "Her", "No", "Reg", "Roll", "Two", "Three", "Both", "My", "Our", "Sir", "Madam", "Actually", "Just", "Also", "Hi", "Hello", "Pls", "Please", "Ok", "Kindly", "Regd", "Cell", "Office", "Section", "Exam", "Registrar", "Department", "College", "Institute", "University", "Team", "Committee", "Notice", "Allow", "Let", "Officer", "Coordinator", "Board", "Status", "Ok", "Okay", "Eligible?"]);
+const STOP = new Set(["Does", "Do", "Is", "Are", "Can", "Could", "Should", "Will", "Would", "May", "Might", "Has", "Have", "Was", "Were", "The", "A", "An", "For", "To", "Of", "In", "On", "At", "By", "And", "Or", "Not", "Which", "What", "Who", "Whether", "Check", "Please", "Tell", "Decide", "Determine", "Verify", "Confirm", "Student", "Students", "Drive", "Placement", "Campus", "Company", "Eligible", "Eligibility", "Qualify", "Qualifies", "Apply", "Sit", "Interview", "Round", "Final", "Policy", "Record", "Records", "CGPA", "GPA", "Mr", "Ms", "Mrs", "Dr", "Miss", "I", "Given", "Based", "As", "Per", "B", "Tech", "Ltd", "Pvt", "Inc", "Technologies", "Solutions", "Labs", "Systems", "Software", "Services", "Corp", "Group", "Hiring", "Recruitment", "Program", "Programme", "Batch", "Branch", "Dec", "Jan", "Feb", "Mar", "Apr", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "December", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "SDE", "Engineer", "Analyst", "Role", "Intern", "Internship", "Trainee", "Graduate", "Associate", "Developer", "Under", "With", "From", "This", "That", "If", "Then", "Into", "Their", "His", "Her", "No", "Reg", "Roll", "Kya", "Hai", "Kaun", "Ka", "Ki", "Ke", "Liye", "Bhai", "Yaar", "Batao", "Two", "Three", "Both", "My", "Our", "Sir", "Madam", "Actually", "Just", "Also", "Hi", "Hello", "Pls", "Please", "Ok", "Kindly", "Regd", "Cell", "Office", "Section", "Exam", "Registrar", "Department", "College", "Institute", "University", "Team", "Committee", "Notice", "Allow", "Let", "Officer", "Coordinator", "Board", "Status", "Ok", "Okay", "Eligible?"]);
 function personTokens(q: string): string[] {
   return [...q.matchAll(/\b([A-Z][a-z]+(?:[-'][A-Z]?[a-z]+)?)\b/g)].map((m) => m[1]).filter((w) => !STOP.has(w));
 }
@@ -97,7 +97,7 @@ function policyScore(d: Doc): number {
   if (/\b(minimum|at least|cut-?off|or above|or higher|not below|no more than|at most|maximum|required|must|only)\b/i.test(d.text) || /\d\s*\+/.test(d.text)) s += 2;
   // looks like a student's record rather than a rule
   if (/\b(roll|reg(?:istration)?\.? no|enrol(?:l)?ment|usn)\b|\b\d{2}[A-Z]{2,4}\d{2,4}\b/i.test(d.full)) s -= 4;
-  if (/\b(has|had|scored|obtained|secured|holds|got|achieved)\b[^.]{0,30}\b(cgpa|gpa|backlogs?|attendance|marks|offer)/i.test(d.text)) s -= 3;
+  if (/\b(has|had|scored|obtained|secured|holds|got|achieved)\b[^.]{0,30}\b(cgpa|gpa|backlogs?|attendance|marks|offer)/i.test(d.text) && !/\b(a|any|every|each|no) (?:student|candidate)s?\b|\b(?:students|candidates) who\b|\bwho has\b/i.test(d.text)) s -= 3;
   return s;
 }
 
@@ -128,7 +128,15 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   // capitalised runs in the question ("Asha Raman", "Nexa Technologies")
   const runs: { words: string[]; start: number; end: number }[] = [];
   for (const m of q.matchAll(/\b[A-Z][a-zA-Z'-]*(?:\s+(?:[A-Z][a-zA-Z'-]*|&|of|and|de|van|von|bin))*\b/g)) {
-    const words = m[0].split(/\s+/).filter((w) => !STOP.has(w) && /^[A-Z]/.test(w) && !(/^[A-Z&]{2,5}$/.test(w) && branchesIn(w).length) && !/^(Mech|Mechanical|Civil|Comp|Computer|Electrical|Electronics|IT|CSE|ECE|EEE|Chemical|Aero|Auto|Biotech)$/i.test(w));
+    const ws = m[0].split(/\s+/);
+    const isDriveWord = (w: string) => docs.some((d) => isPolicyDoc.get(d.id) && new RegExp("\\b" + escapeRx(w) + "\\b").test(d.full)) && !docs.some((d) => !isPolicyDoc.get(d.id) && /\b(cgpa|gpa|backlog|arrear|attendance|grade|marks|roll)/i.test(d.full) && new RegExp("\\b" + escapeRx(w) + "\\b").test(d.full));
+    if (ws.length > 1 && ws.some(isDriveWord) && !ws.every(isDriveWord)) {
+      let off = m.index ?? 0; let cur: string[] = []; let cs = off; let kind: boolean | null = null;
+      for (const w of ws) { const k = isDriveWord(w); if (kind !== null && k !== kind && cur.length) { const words = cur.filter((x) => !STOP.has(x) && /^[A-Z]/.test(x)); if (words.length) runs.push({ words, start: cs, end: cs + cur.join(" ").length }); cur = []; cs = off; } cur.push(w); kind = k; off += w.length + 1; }
+      const words = cur.filter((x) => !STOP.has(x) && /^[A-Z]/.test(x)); if (words.length) runs.push({ words, start: cs, end: cs + cur.join(" ").length });
+      continue;
+    }
+    const words = m[0].split(/\s+/).filter((w) => !STOP.has(w) && /^[A-Z]/.test(w) && !/^[A-Z&]{2,6}$/.test(w) && !/^(Mech|Mechanical|Civil|Comp|Computer|Electrical|Electronics|IT|CSE|ECE|EEE|Chemical|Aero|Auto|Biotech)$/i.test(w));
     if (words.length) runs.push({ words, start: m.index ?? 0, end: (m.index ?? 0) + m[0].length });
   }
   const scoreRun = (r: { words: string[]; start: number; end: number }) => {
@@ -190,11 +198,12 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
 
   // ----- governing policy -----
   const policyDocs = docs.filter((d) => isPolicyDoc.get(d.id) && !unofficial.has(d.id));
+  const driveTokensAll = driveTokens;
   const mentionsCase = (d: Doc, t: string) => new RegExp("\\b" + escapeRx(t) + "\\b").test(d.full);
   let relevantPolicies = policyDocs.filter((d) => !driveTokens.length || driveTokens.some((t) => mentionsCase(d, t)));
   if (!relevantPolicies.length && driveTokens.length) relevantPolicies = policyDocs.filter((d) => driveTokens.some((t) => mentions(d, t)));
-  // a drive circular "subject to the Placement Policy": the general placement policy governs too
-  if (relevantPolicies.some((d) => /\b(?:subject to|as per|governed by|under)\s+(?:the\s+)?(?:college'?s?\s+|institute'?s?\s+)?placement policy\b/i.test(d.text))) for (const d of policyDocs) if (/\bplacement policy\b/i.test(d.title) && !relevantPolicies.includes(d)) relevantPolicies.push(d);
+  // the institution's general placement policy (one student one job, etc.) governs every drive
+  if (relevantPolicies.length) for (const d of policyDocs) if (/\b(?:placement|campus|recruitment)\s+(?:policy|rules|code of conduct)\b/i.test(d.title) && !relevantPolicies.includes(d) && !driveTokensAll.some((t) => false) && !/\b(?:drive|for the)\b[^.]{0,30}\b[A-Z][a-z]+\b/.test(d.title.replace(/placement policy/i, ""))) relevantPolicies.push(d);
   // a named drive with no matching policy: only policies that name no company at all may stand in
   const namesSomeDrive = (d: Doc) => /\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s+(?:Technologies|Tech|Labs|Systems|Solutions|Software|Analytics|Networks|Bank|Finance|Motors|Consulting|Digital|Infotech|Industries|Foods|Pharma|Capital|Energy|Retail|Logistics|Cloud|Infra|Health|Instruments|Aerospace|Structures|Semiconductors)\b/.test(d.full) || /\b(drive|recruit\w*|hiring)\b/i.test(d.full) && /\b[A-Z][a-z]{3,}\b(?=\s+(?:drive|will|is hiring|recruit))/.test(d.full);
   const pool = relevantPolicies.length ? relevantPolicies : driveTokens.length ? policyDocs.filter((d) => !namesSomeDrive(d)) : policyDocs;
