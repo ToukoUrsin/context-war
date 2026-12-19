@@ -71,18 +71,21 @@ function pick(o: Record<string, unknown>, keys: string[]): [string, unknown] | n
 
 const LEAD_ID = /^\s*[\[(]?\s*([A-Za-z]{0,6}[-_ ]?\d{1,4}[A-Za-z]?)\s*[\])]?\s*[:.\-\u2013|)]\s+/;
 
+/** bounds on one request: a real packet is far below these, and they keep every regex fast on hostile input */
+const MAX_DOC_TEXT = 40000, MAX_RAW_DOCS = 400;
 function docFrom(raw: unknown, order: number, fallbackId?: string): Doc {
   let rawIdOut: unknown = fallbackId;
   let id = fallbackId ?? "", title = "", type = "", text = "", meta = "", date: string | undefined;
   if (typeof raw === "string") {
-    const m = raw.match(LEAD_ID);
+    raw = raw.slice(0, MAX_DOC_TEXT);
+    const m = (raw as string).match(LEAD_ID);
     if (!fallbackId && m) { id = m[1]; rawIdOut = m[1]; text = raw.slice(m[0].length); } else text = raw;
   } else if (raw && typeof raw === "object") {
     const o = raw as Record<string, unknown>;
     const used = new Set<string>();
     const idp = fallbackId ? null : pick(o, ID_KEYS);
     if (idp) { id = str(idp[1]); used.add(idp[0]); rawIdOut = idp[1]; }
-    const tp = pick(o, TEXT_KEYS); if (tp) { text = str(tp[1]); used.add(tp[0]); }
+    const tp = pick(o, TEXT_KEYS); if (tp) { text = str(tp[1]).slice(0, MAX_DOC_TEXT); used.add(tp[0]); }
     const ti = pick(o, TITLE_KEYS); if (ti) { title = str(ti[1]); used.add(ti[0]); }
     const types: string[] = [];
     for (const k of TYPE_KEYS) { const p = pick({ [k]: undefined, ...o }, [k]); if (p && !used.has(p[0])) { types.push(p[0] + ": " + str(p[1])); used.add(p[0]); } }
@@ -131,15 +134,15 @@ export function normalize(body: unknown): CaseInput {
   const cid = pick(o, ["case_id", "caseId", "case", "caseID", "id", "case_no", "caseNumber", "case_number"]);
   const caseId = cid && (typeof cid[1] === "string" || typeof cid[1] === "number") ? (cid[1] as string | number) : null;
   const q = pick(o, ["question", "query", "prompt", "ask", "q", "task", "instruction", "message"]);
-  const question = q ? clean(str(q[1])) : "";
+  const question = q ? clean(str(q[1]).slice(0, 4000)) : "";
   const rawDocs = findDocsArray(o);
   const docs: Doc[] = [];
-  if (Array.isArray(rawDocs)) rawDocs.forEach((d, i) => docs.push(docFrom(d, i)));
-  else if (rawDocs && typeof rawDocs === "object") Object.entries(rawDocs as Record<string, unknown>).forEach(([k, v], i) => {
+  if (Array.isArray(rawDocs)) rawDocs.slice(0, MAX_RAW_DOCS).forEach((d, i) => docs.push(docFrom(d, i)));
+  else if (rawDocs && typeof rawDocs === "object") Object.entries(rawDocs as Record<string, unknown>).slice(0, MAX_RAW_DOCS).forEach(([k, v], i) => {
     if (v && typeof v === "object" && pick(v as Record<string, unknown>, ID_KEYS)) docs.push(docFrom(v, i));
     else docs.push(docFrom(v, i, k));
   });
-  else if (typeof rawDocs === "string") rawDocs.split(/\n(?=\s*[\[(]?[A-Za-z]{0,6}[-_ ]?\d{1,4}[A-Za-z]?[\])]?\s*[:.\-|])/).forEach((d, i) => docs.push(docFrom(d, i)));
+  else if (typeof rawDocs === "string") rawDocs.slice(0, MAX_DOC_TEXT * 10).split(/\n(?=\s*[\[(]?[A-Za-z]{0,6}[-_ ]?\d{1,4}[A-Za-z]?[\])]?\s*[:.\-|])/).forEach((d, i) => docs.push(docFrom(d, i)));
   // de-duplicate IDs (keep first occurrence's ID; later duplicates keep raw but are still readable)
   return { caseId, question, docs };
 }

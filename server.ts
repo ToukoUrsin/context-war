@@ -28,7 +28,7 @@ async function readBody(req: Request): Promise<unknown> {
 Bun.serve({
   port: PORT,
   hostname: "0.0.0.0",
-  maxRequestBodySize: 32 * 1024 * 1024,
+  maxRequestBodySize: 8 * 1024 * 1024,
   idleTimeout: 30,
   error(e) { return json({ error: "internal error: " + String((e as Error)?.message ?? e).slice(0, 200) }, 500); },
   async fetch(req) {
