@@ -84,9 +84,10 @@ After submission (19 Dec), pairs of new writer agents that had never seen the re
 | r4 | organiser-style packets; noisy 30-record packets | 80.4 | 81.5 | +1.1 (-0.6 to 2.8) |
 | r5 | organiser-style with one or two interacting traps; five colleges' house styles | 68.2 | 69.3 | +1.1 (0.2 to 2.3) |
 | r6 | organiser-style policy and authority reasoning; every record type mixed in one packet | 74.3 | 74.8 | +0.5 (-0.9 to 2.2) |
+| r7 | organiser-style mix of routine, one-trap and two-trap cases; records from six different offices | 76.5 | 76.8 | +0.3 (-0.2 to 1.2) |
 <!--/stress-->
 
-These first-contact scores are well below the final-set 95: on wording far from the problem statement's style, a pattern reader still misses roughly one decision in three. Organiser-style packets score higher (r3-a 79, r4-a 88, r5-a 80, r6-a 83) than prose, export and mixed formats (r3-b 52, r4-b 76, r5-b 59, r6-b 67). Each round of fixes gains about one point on the next unseen pair, and the gain is shrinking.
+These first-contact scores are well below the final-set 95: on wording far from the problem statement's style, a pattern reader still misses roughly one decision in three. Organiser-style packets score higher (r3-a 79, r4-a 88, r5-a 80, r6-a 83, r7-a 89) than prose, export and mixed formats (r3-b 52, r4-b 76, r5-b 59, r6-b 67, r7-b 65). Each round of fixes gains about one point on the next unseen pair, and the gain is shrinking.
 
 Reproduce:
 
