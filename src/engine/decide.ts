@@ -309,8 +309,10 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   if (opts.ignoreAuthority) supersededIds.clear();
   // a circular that lists several drives as items: keep the general lines and the item for the drive asked about
   const scopeToDrive = (p: Doc): Doc => {
-    const lines = p.text.split("\n");
-    const ITEM = /^\s*(?:\(?[a-z0-9]{1,2}[).:]|[-*\u2022]|\d+\.)\s+/i;
+    // inline items "(i) Lohit Power: ... (ii) Saranga Media: ..." are treated like item lines
+    const inl = p.text.split("\n").length < 4 && (p.text.match(/\((?:i{1,3}|iv|v|vi{0,3}|[a-h]|\d{1,2})\)\s+[A-Z]/g) ?? []).length >= 2;
+    const lines = inl ? p.text.split(/(?=\((?:i{1,3}|iv|v|vi{0,3}|[a-h]|\d{1,2})\)\s+[A-Z])/) : p.text.split("\n");
+    const ITEM = /^\s*(?:\(?(?:[a-z0-9]{1,2}|[ivx]{1,4})[).:]|[-*\u2022]|\d+\.)\s+/i;
     const items = lines.map((l, i) => ({ l, i })).filter(({ l }) => ITEM.test(l) && /\b[A-Z][a-zA-Z&]+(?:\s+[A-Z][a-zA-Z&]+)*\s*(?:[,:(\u2013\u2014-])/.test(l.replace(ITEM, "")));
     const dt = (distinct.length ? distinct : driveTokens);
     if (items.length < 2 || !dt.length) return p;
@@ -318,7 +320,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     const named = items.filter(({ l }) => /^[^,:]{0,60}\b(?:[A-Z][a-z]+\s+)?(?:[A-Z][a-zA-Z]+)\b/.test(l.replace(ITEM, "")));
     if (!hit.length || hit.length === items.length || named.length < 2) return p;
     const drop = new Set(items.filter((x) => !hit.includes(x)).map((x) => x.i));
-    const text = lines.filter((_, i) => !drop.has(i)).join("\n");
+    const text = lines.filter((_, i) => !drop.has(i)).join(inl ? " " : "\n");
     return { ...p, text, full: p.full.replace(p.text, text) };
   };
   const governing = pool.filter((d) => !supersededIds.has(d.id)).map(scopeToDrive);

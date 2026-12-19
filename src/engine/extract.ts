@@ -77,7 +77,7 @@ const BRANCHES: [string, RegExp][] = [
   ["BT", /\b(biotech(?:nology)?|bt)\b/i],
   ["AIDS", /\b(ai\s?&\s?ds|aids|ai\s?(?:and|&)\s?data science|artificial intelligence (?:and|&) data science)\b/i],
   ["AIML", /\b(ai\s?&\s?ml|aiml|ai\s?(?:and|&)\s?ml|artificial intelligence (?:and|&) machine learning)\b/i],
-  ["DS", /\b(data science)\b/i],
+  ["DS", /(?<!\b(?:ai|intelligence)\s?(?:and|&)\s?)\b(data science)\b/i],
   ["ISE", /\b(ise|information science)\b/i],
   ["MECHATRONICS", /\bmechatronics\b/i], ["PROD", /\bproduction\b/i], ["META", /\bmetallurg(?:y|ical)\b/i], ["TEXT", /\btextile\b/i], ["MINING", /\bmining engineering\b/i], ["BIOMED", /\bbiomedical\b/i], ["PETRO", /\bpetroleum\b/i],
   ["INSTR", /\binstrumentation\b/i], ["AERO", /\baero(?:nautical|space)?\b/i], ["AUTO", /\bautomobile\b/i],
