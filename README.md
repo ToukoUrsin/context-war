@@ -86,9 +86,10 @@ After submission (19 Dec), pairs of new writer agents that had never seen the re
 | r6 | organiser-style policy and authority reasoning; every record type mixed in one packet | 74.3 | 74.8 | +0.5 (-0.9 to 2.2) |
 | r7 | organiser-style mix of routine, one-trap and two-trap cases; records from six different offices | 76.5 | 76.8 | +0.3 (-0.2 to 1.2) |
 | r8 | organiser-style, criteria spread evenly; students and drives named differently in question and records | 69.3 | 69.3 | 0.0 (no case changed; not deployed) |
+| r9 | odd formats (CSV/JSON/ERP exports, OCR, flattened tables) and dense multi-student prose; first pair scored with the model reader | 55.7 (pattern reader) | 84.9 (model reader) | +29.3 (23.4 to 35.0) |
 <!--/stress-->
 
-These first-contact scores are well below the final-set 95: on wording far from the problem statement's style, a pattern reader still misses roughly one decision in three. Organiser-style packets score higher (r3-a 79, r4-a 88, r5-a 80, r6-a 83, r7-a 89, r8-a 80) than prose, export and mixed formats (r3-b 52, r4-b 76, r5-b 59, r6-b 67, r7-b 65, r8-b 59). Each round of fixes gained about one point on the next unseen pair at first, then less, then nothing (r8), so the loop was stopped there: what is left is wording a pattern reader does not generalise to. Commits on main after the live build hold fixes for the r7 and r8 misses; they did not change r8's score, so they are not deployed (`/health` names the live build).
+These first-contact scores are well below the final-set 95: on wording far from the problem statement's style, a pattern reader still misses roughly one decision in three. Organiser-style packets score higher (r3-a 79, r4-a 88, r5-a 80, r6-a 83, r7-a 89, r8-a 80) than prose, export and mixed formats (r3-b 52, r4-b 76, r5-b 59, r6-b 67, r7-b 65, r8-b 59). Each round of fixes gained about one point on the next unseen pair at first, then less, then nothing (r8), so the loop was stopped there: what is left is wording a pattern reader does not generalise to. When the model relay came back (19 Dec, 10:06 UTC) the model reader was measured the same way: on the untouched r9 pair, odd formats first, it scored 84.9 against 55.7 for the deployed pattern reader, so it went live with the pattern reader as fallback.
 
 Reproduce:
 
@@ -109,7 +110,7 @@ request -> normalize (any input shape) -> classify records (policy / draft / off
 ```
 
 - `src/engine/normalize.ts`: input shapes. `src/engine/extract.ts`: rule and fact reading. `src/engine/decide.ts`: authority, decision, evidence. `server.ts`: Bun HTTP server. `web/`: React + Tailwind interface. `tests/`: scorer, runners, test packets.
-- No language model at run time: the reader is deterministic, so the same packet always gives the same answer in a few milliseconds.
+- Two readers, one rule engine. Since 19 Dec a language model (gpt-6-luna through a capped relay) reads the packet into a structured form: each relevant record's role (final policy, amendment, draft, official record, correction, unofficial, withdrawn), the rules of the policy and the student's facts. Those are written back as tidy records and the same rule code (`decide.ts`) applies the brief's authority rules and decides; the model never chooses the answer. If the model errors, takes longer than 8 s, the request is over 40 KB, or a spend or rate guard trips, the pattern reader answers instead (milliseconds). Model answers take about 2-3 s; identical packets are cached. `?reader=patterns` forces the pattern reader; `?trace=1` shows which reader answered.
 
 ## What is real and what is fictional
 
@@ -117,7 +118,7 @@ All students, colleges, companies and records in the demo and in the test packet
 
 ## Limits
 
-- It reads English rule language with patterns, not a language model; see the stress test above for how far that carries on unfamiliar formats. A policy sentence that looks like an academic rule but yields no check is shown as "Rule not read" and the answer becomes `insufficient_info`. A rule it reads the wrong way can still give a wrong answer: on the first untouched final sets (O and P) that happened in about a quarter of the decisions; on the second (Y and Z), after widening, in 8%.
+- The pattern reader (the fallback) reads English rule language with patterns; see the stress test above for how far that carries on unfamiliar formats. The model reader closes most of that gap (r9 below) but can misread a record too; the rule code then applies the brief's rules to what it was given. A policy sentence that looks like an academic rule but yields no check is shown as "Rule not read" and the answer becomes `insufficient_info`. A rule it reads the wrong way can still give a wrong answer: on the first untouched final sets (O and P) that happened in about a quarter of the decisions; on the second (Y and Z), after widening, in 8%.
 - The brief does not define the evidence set for `insufficient_info`; we cite the policy, what is proven, and the record(s) that leave the gap open.
 - Branch-specific thresholds inside one rule ("CSE 7.0, others 6.5") are read only in their common forms.
 

@@ -151,7 +151,7 @@ export default function App() {
                           </div>
                         </li>))}
                     </ul></>)}
-                  <p className="mt-5 text-xs text-stone-400">Answered by the live API in {ms} ms · no language model in the loop</p>
+                  <p className="mt-5 text-xs text-stone-400">Answered by the live API in {ms} ms · {res?.reader === "model" ? "records read by the model reader, rules applied by code" : "records read by the pattern reader"}</p>
                 </div>
               )}
             </div>
