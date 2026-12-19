@@ -218,7 +218,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   // a named drive with no matching policy: only policies that name no company at all may stand in
   const namesSomeDrive = (d: Doc) => /^\W*[A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)*\s*(?:eligibility|policy|drive|criteria|final|\u2014|-|:|\(|\|)/.test(d.title || d.text) && !/^\W*(?:final|draft|eligibility|policy|notice|circular|drive)\b/i.test(d.title || d.text) || /\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s+(?:Technologies|Tech|Labs|Systems|Solutions|Software|Analytics|Networks|Bank|Finance|Motors|Consulting|Digital|Infotech|Industries|Foods|Pharma|Capital|Energy|Retail|Logistics|Cloud|Infra|Health|Instruments|Aerospace|Structures|Semiconductors)\b/.test(d.full) || /\b(drive|recruit\w*|hiring)\b/i.test(d.full) && /\b[A-Z][a-z]{3,}\b(?=\s+(?:drive|will|is hiring|recruit))/.test(d.full);
   let pool = relevantPolicies.length ? relevantPolicies : driveTokens.length ? policyDocs.filter((d) => !namesSomeDrive(d)) : policyDocs;
-  if (!pool.length && policyDocs.filter((d) => !isDraft(d)).length === 1) pool = policyDocs;   // one policy in the packet: it is the drive's policy
+  if (!pool.length && policyDocs.filter((d) => !isDraft(d)).length === 1 && /\b(?:-style|style|like|similar|type of)\b/i.test(q)) pool = policyDocs;   // a loosely named drive and one policy in the packet
   const supersededIds = new Set<string>();
   let withdrawNotice: string | null = null;
   for (const d of pool) {
