@@ -119,7 +119,7 @@ export function structuredToProse(text: string, context = ""): string {
   if (!text || text.length > 200000) return text;
   keyContext = context + " " + text.slice(0, 200);
   // JSON objects written on one line of the text ("[type: erp] {\"roll\": ...}")
-  text = text.split("\n").map((l) => { const m = l.match(/^(.*?)(\{.*\}|\[\s*\{.*\}\s*\])\s*$/); if (!m || m[1].length > 120) return l; try { const j = JSON.parse(m[2]); if (j && typeof j === "object") { const inner = structuredToProse(JSON.stringify(j), context); return (m[1].trim() ? m[1].trim() + "\n" : "") + inner; } } catch {} return l; }).join("\n");
+  text = text.split("\n").map((l) => { if (l.length > 5000 || !/\}\s*\]?\s*$/.test(l) || l.indexOf("{") < 0) return l; const m = l.match(/^(.*?)(\{.*\}|\[\s*\{.*\}\s*\])\s*$/); if (!m || m[1].length > 120) return l; try { const j = JSON.parse(m[2]); if (j && typeof j === "object") { const inner = structuredToProse(JSON.stringify(j), context); return (m[1].trim() ? m[1].trim() + "\n" : "") + inner; } } catch {} return l; }).join("\n");
   keyContext = context + " " + text.slice(0, 200);
   // JSON written into the text
   const tt = text.trim();
@@ -128,6 +128,7 @@ export function structuredToProse(text: string, context = ""): string {
   const out: string[] = [];
   for (let i = 0; i < L.length; i++) {
     const line = L[i];
+    if (line.length > 2000) { out.push(line); continue; }
     // a header row followed by data rows
     let done = false;
     const hdrLine = /^[^,|\t;]{2,60}?\s(?:\u2014|\u2013|-|:)\s+(?=\S+[,|\t;])/.test(line) ? line.replace(/^[^,|\t;]{2,60}?\s(?:\u2014|\u2013|-|:)\s+/, "") : line;
