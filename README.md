@@ -88,7 +88,7 @@ After submission (19 Dec), pairs of new writer agents that had never seen the re
 | r8 | organiser-style, criteria spread evenly; students and drives named differently in question and records | 69.3 | 69.3 | 0.0 (no case changed; not deployed) |
 <!--/stress-->
 
-These first-contact scores are well below the final-set 95: on wording far from the problem statement's style, a pattern reader still misses roughly one decision in three. Organiser-style packets score higher (r3-a 79, r4-a 88, r5-a 80, r6-a 83, r7-a 89, r8-a 80) than prose, export and mixed formats (r3-b 52, r4-b 76, r5-b 59, r6-b 67, r7-b 65, r8-b 59). Each round of fixes gained about one point on the next unseen pair at first, then less, then nothing (r8), so the loop was stopped there: what is left is wording a pattern reader does not generalise to.
+These first-contact scores are well below the final-set 95: on wording far from the problem statement's style, a pattern reader still misses roughly one decision in three. Organiser-style packets score higher (r3-a 79, r4-a 88, r5-a 80, r6-a 83, r7-a 89, r8-a 80) than prose, export and mixed formats (r3-b 52, r4-b 76, r5-b 59, r6-b 67, r7-b 65, r8-b 59). Each round of fixes gained about one point on the next unseen pair at first, then less, then nothing (r8), so the loop was stopped there: what is left is wording a pattern reader does not generalise to. Commits on main after the live build hold fixes for the r7 and r8 misses; they did not change r8's score, so they are not deployed (`/health` names the live build).
 
 Reproduce:
 
