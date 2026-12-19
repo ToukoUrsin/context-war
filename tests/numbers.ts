@@ -16,7 +16,7 @@ const held = files("tests/heldout").flatMap(load);
 const POLICYISH = /polic|criteria|eligib|cut-?off|minimum/i;
 const baselines: Record<string, (c: any) => any> = {
   // 1. play safe: always "insufficient_info", cite the first policy-looking record
-  always_insufficient: (c) => { const d = normalize(c).docs; const p = d.find((x) => POLICYISH.test(x.full)) ?? d[0]; return { decision: "insufficient_info", evidence: [p.id] }; },
+  always_insufficient: (c) => { const d = normalize(c).docs; const p = d.find((x) => POLICYISH.test(x.full)) ?? d[0]; return { decision: "insufficient_info", evidence: p ? [p.id] : [] }; },
   // 2. keyword grab: say eligible and cite up to five records that name the student
   keyword_grab: (c) => { const d = normalize(c).docs; const name = (c.question.match(/\b[A-Z][a-z]+\b/g) ?? []).find((w: string) => !["Is", "Does", "Can", "Should", "Will", "Would", "The"].includes(w)) ?? ""; const hits = d.filter((x) => name && x.full.includes(name)).slice(0, 4).map((x) => x.id); const p = d.find((x) => POLICYISH.test(x.full)); return { decision: "eligible", evidence: [...new Set([...(p ? [p.id] : []), ...hits])].slice(0, 5) }; },
   // 3. same parser, authority rules switched off (drafts, corrections and messages all treated as equal records)
