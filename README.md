@@ -4,7 +4,7 @@
 
 - Live: https://hk-klymb-ai-hackathon-202.fly.dev
 - API: `POST https://hk-klymb-ai-hackathon-202.fly.dev/api/context-war`
-- Deployed commit: **72ece2a** (any later commits change documentation only; `/health` on the live URL reports the build). <!--commit-->the live server reports its build commit at `/health`; the reader itself last changed in `27e7c19`, and the numbers below were measured on `27e7c19`<!--/commit-->
+- Deployed commit: **72ece2a** (any later commits change documentation only; `/health` on the live URL reports the build). <!--commit-->the live server reports its build commit at `/health`; the reader itself last changed in `unknown`, and the numbers below were measured on `6d33b29`<!--/commit-->
 - Problem: Klymb Vibe Code Hackathon 2026, Problem 1 "Context War"
 
 ## Inputs and outputs
@@ -62,7 +62,7 @@ Cheaper alternatives on the final set (engine minus alternative, bootstrap 95% i
 | Say eligible, cite records naming the student | 51.2 | 34.9 to 50.8 |
 | Same reader, authority rules off (drafts, corrections, messages treated alike) | 76.9 | 11.1 to 25.1 |
 
-Measured on commit 27e7c19 at 2026-12-19T05:56:15.097Z.
+Measured on commit 6d33b29 at 2026-12-19T06:09:06.384Z.
 <!--/numbers-->
 
 The test packets are ours, not the organiser's: separate AI agents wrote and labelled them from the problem statement alone, each set committed before the reader first ran on it (prompts in [PROMPTS.md](PROMPTS.md)). Three tiers, from most to least trustworthy:
