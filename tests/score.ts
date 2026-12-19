@@ -3,9 +3,10 @@
 //  Evidence points = 120 x matching IDs / (submitted ID count + expected ID count).
 //  The best match among accepted minimal evidence sets is used. Invalid responses earn zero."
 export interface Expected { decision: string; evidence_sets: string[][]; }
+const ciKey = (x: any) => { for (const k of Object.keys(x ?? {})) if (/^(id|doc_?id|document_?id|record_?id|ref)$/i.test(k)) return x[k]; return undefined; };
 export function packetIds(c: any): string[] {
   const d = c.documents ?? c.docs ?? c.records;
-  if (Array.isArray(d)) return d.map((x: any, i: number) => typeof x === "string" ? (x.match(/^\s*\[?([A-Za-z]{0,6}[-_ ]?\d{1,4}[A-Za-z]?)\]?\s*[:.\-|]/)?.[1] ?? "D" + (i + 1)) : String(x.id ?? x.doc_id ?? x.docId ?? x.document_id ?? x.documentId ?? x.record_id ?? x.recordId ?? x.ref ?? x.key ?? "D" + (i + 1)));
+  if (Array.isArray(d)) return d.map((x: any, i: number) => typeof x === "string" ? (x.match(/^\s*\[?([A-Za-z]{0,6}[-_ ]?\d{1,4}[A-Za-z]?)\]?\s*[:.\-|]/)?.[1] ?? "D" + (i + 1)) : String(x.id ?? x.doc_id ?? x.docId ?? x.document_id ?? x.documentId ?? x.record_id ?? x.recordId ?? x.ref ?? x.key ?? ciKey(x) ?? "D" + (i + 1)));
   if (d && typeof d === "object") return Object.entries(d).map(([k, v]: [string, any]) => (v && typeof v === "object" && (v.id ?? v.doc_id ?? v.ref)) ? String(v.id ?? v.doc_id ?? v.ref) : k);
   return [];
 }
