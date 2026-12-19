@@ -248,6 +248,13 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   let relevantPolicies = policyDocs.filter((d) => !driveTokens.length || (distinct.length ? distinct : driveTokens).some((t) => mentions(d, t)));
   if (!relevantPolicies.length && distinct.length) relevantPolicies = policyDocs.filter((d) => driveTokens.some((t) => mentions(d, t)));
   if (relevantPolicies.length > 1 && driveWords.length > 1) { const hits = (d: Doc) => driveWords.filter((w) => mentions(d, w)).length; const nd = relevantPolicies.filter((d) => !isDraft(d)); const mx = Math.max(...(nd.length ? nd : relevantPolicies).map(hits)); relevantPolicies = relevantPolicies.filter((d) => hits(d) >= mx || (/\b(addendum|corrigendum|amendment|notice of change|revision|revised|relaxed)\b/i.test(d.full) && (hits(d) >= Math.min(2, mx) || mentions(d, driveWords[0])))); }
+  // a drive with an intern track and a full-time role: keep the track the question asks about
+  if (relevantPolicies.length > 1) {
+    const isIntern = (d: Doc) => /\bintern(?:ship)?\b/i.test(d.title + " " + d.text.slice(0, 120));
+    const wantIntern = /\bintern(?:ship)?\b/i.test(q.replace(/\bnot (?:the |an? )?(?:\w+ )?intern\w*/gi, " "));
+    const keep = relevantPolicies.filter((d) => isIntern(d) === wantIntern);
+    if (keep.length && keep.length < relevantPolicies.length && relevantPolicies.some(isIntern)) relevantPolicies = keep;
+  }
   // the institution's general placement policy (one student one job, etc.) governs every drive
   if (relevantPolicies.length) for (const d of policyDocs) if (/\b(?:placement|campus|recruitment)\s+(?:policy|rules|code of conduct)\b/i.test(d.title) && !relevantPolicies.includes(d) && !driveTokensAll.some((t) => false) && !/\b(?:drive|for the)\b[^.]{0,30}\b[A-Z][a-z]+\b/.test(d.title.replace(/placement policy/i, ""))) relevantPolicies.push(d);
   // a named drive with no matching policy: only policies that name no company at all may stand in
@@ -379,7 +386,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   }
   for (const d of docs) {
     if (unofficial.has(d.id)) continue;
-    for (const m of d.full.matchAll(/\b(?:record|statement|transcript|grade card|document|entry)\s+\(?([A-Za-z]{0,6}[-_ ]?\d{1,4})\)?[^.;]{0,60}?\b(?:is |stands |has been |are )?(withdrawn|cancelled|void|no longer valid|not valid|revoked|annulled)\b/gi)) {
+    for (const m of d.full.matchAll(/\b(?:record|statement|transcript|grade card|document|entry|correction|corrigendum|erratum|notice|order|certificate)\s+\(?([A-Za-z]{0,6}[-_ ]?\d{1,4})\)?[^.;]{0,60}?\b(?:is |stands |has been |are )?(withdrawn|cancelled|void|no longer valid|not valid|revoked|annulled|(?:must|should|can|is) not (?:be )?relied (?:on|upon)(?: either)?|cannot be relied (?:on|upon))\b/gi)) {
       const ref = docs.find((x) => x.id.toLowerCase() === m[1].toLowerCase() && x.id !== d.id);
       if (ref) for (const f of facts) if (f.docId === ref.id && !f.correction) { const nf = facts.find((g) => g.docId === d.id && g.attr === f.attr && g.value !== "unknown"); f.value = nf ? nf.value : "unknown"; f.docId = d.id; f.correction = true; f.date = dateValue(d); }
     }
@@ -401,6 +408,15 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   }
   // an institutional order debarring the student from placements disqualifies even when the drive notice is silent
   if (!criteria.has("debarred") && governing.length) { const df = facts.find((f) => f.attr === "debarred" && f.value === true && f.about === "target" && !f.correction); if (df && !facts.some((f) => f.attr === "debarred" && f.value === false && f.about === "target" && (f.date ?? 0) >= (df.date ?? 0) && f.docId !== df.docId)) criteria.set("debarred", { attr: "debarred", op: "false", value: false, text: "institutional debarment order", docId: governing[governing.length - 1].id }); }
+  // "complete list of students with active backlogs; students not listed have none": absence from it is a record of zero
+  if (!facts.some((f) => f.attr === "backlogs" && f.about === "target")) for (const d of docs) {
+    if (unofficial.has(d.id) || isPolicyDoc.get(d.id)) continue;
+    if (!/\b(complete list|full list|exhaustive list|students not (?:listed|named) (?:here |above |below )?(?:have|has) (?:none|no)|not (?:listed|named) (?:here |above |below )?(?:have|has) no)\b/i.test(d.full) || !/\b(backlogs?|arrears?|kts?)\b/i.test(d.full) || aboutTarget(d) === "target") continue;
+    const tmpl = facts.find((f) => f.docId === d.id) ?? facts[0];
+    if (!tmpl) break;
+    facts.push({ ...tmpl, attr: "backlogs", value: 0, docId: d.id, about: "target", correction: false, date: dateValue(d), text: "not on the complete list" } as any);
+    break;
+  }
   // a "1.5 times the offer held" rule takes the new drive's CTC from its own notice
   { const pc = criteria.get("placed"); if (pc && pc.ratio != null && pc.ctc == null) for (const p of governing) { if (p.id === pc.docId) continue; const m = p.full.match(/\bctc\b[^.;]{0,20}?(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?)/i) || p.full.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?)/i); if (m) { criteria.set("placed", { ...pc, ctc: parseFloat(m[1]) }); break; } } }
   const results: CriterionResult[] = [];
