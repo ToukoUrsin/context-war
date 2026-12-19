@@ -203,6 +203,8 @@ function docFrom(raw: unknown, order: number, fallbackId?: string): Doc {
   }
   // a leading "[issued_by: Exam Cell | date: 2026-11-12 | status: final]" block is the record's metadata
   { const mb = text.match(/^\s*\[([^\]\n]{3,300})\]\s*/); if (mb && /\b\w+\s*[:=]\s*\S/.test(mb[1])) { const parts = mb[1].split(/\s*[|;]\s*/).map((p) => p.match(/^([A-Za-z _-]{2,30})\s*[:=]\s*(.+)$/)).filter(Boolean) as RegExpMatchArray[]; if (parts.length) { for (const p of parts) { const k = p[1].trim().toLowerCase().replace(/[_-]/g, " "); if (/^(date|dated|issued on|on)$/.test(k)) { if (!date) date = p[2].trim(); } else type = [type, k + ": " + p[2].trim()].filter(Boolean).join("; "); } text = text.slice(mb[0].length); } } }
+  // dotted leaders in forms ("Name.............. Pranjal Dubey")
+  text = text.replace(/([A-Za-z)\]])[ \t]*\.{4,}[ \t]*/g, "$1: ");
   text = structuredToProse(text, title);
   // ERP-style "Key: Value" lines: lift the record type, status, issuer and date into the header fields
   const kvLines = text.split(/\n/).filter((l) => /^\s*[A-Z][A-Za-z /()-]{1,30}:\s*\S/.test(l));

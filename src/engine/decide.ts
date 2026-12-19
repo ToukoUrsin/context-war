@@ -71,7 +71,7 @@ function isUnofficial(d: Doc): boolean {
   if (from && !OFFICE.test(from[1]) && (/^\s*(?:the\s+)?(?:student|candidate|applicant|parent)\b/i.test(from[1]) || /^\s*[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2}\s*$/.test(from[1]))) return true;
   if (/@(?:gmail|yahoo|outlook|hotmail|rediffmail|icloud|proton)\.|\bpersonal (?:email|gmail|account|phone)\b|\b(?:sent|forwarded|posted|written|shared) by (?:the )?(?:student|candidate|applicant|[A-Z][a-z]+ [A-Z][a-z]+)\b(?![^.]{0,30}\b(?:office|cell|registrar|section)\b)/.test(d.full)) return true;
   if (/^\W*(?:message|email|e-mail|mail|chat|note|letter|whatsapp|sms)\s+(?:from|by)\s+(?!(?:the\s+)?(?:registrar|exam|placement|training|accounts|academic|controller|dean|principal|tpo|t\s?&\s?p|tnp|coe|office|hod|head)\b)/i.test(d.title || body)) return true;
-  if (UNOFFICIAL.test(head)) return true;
+  if (UNOFFICIAL.test(head) && !(/^\W*(?:office of the |the )?(?:registrar|controller of exam\w*|exam(?:ination)? (?:cell|section|branch)|academic section|placement cell|training (?:and|&) placement)/i.test(body) && !/\b(?:i |my |me\b|yaar|bro)\b/i.test(body.slice(0, 200)))) return true;
   // a self-declared form or an unissued working draft is not an official record
   if (/\b(self[- ]?declared|declared by the student|submitted by the student|entered by the student|not issued by|unissued|not valid for any purpose|for internal checking|working sheet|draft transcript)\b/i.test(d.title + " " + body.slice(0, 160))) return true;
   if (/^\W*[A-Z][a-z]+(?: [A-Z][a-z]+)?(?:'s)?\s+(?:email|e-mail|mail|message|whatsapp|chat|sms|letter|note|request|appeal)\b/i.test(d.title || body) && !OFFICE.test((d.title || body).slice(0, 60).split(/\s+to\s+/i)[0])) return true;
