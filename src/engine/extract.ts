@@ -509,6 +509,14 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
   }
   if (!out.some((f) => f.attr === "ug") && /\b(graduation|degree|ug|b\.?\s?com|b\.?\s?sc|bca|ba)\b[^.]{0,20}\b(marksheet|mark sheet|marks|result|percentage|aggregate)\b/i.test(doc.title)) { const ps = numbersIn(doc.text).filter((n) => n.pct && n.v <= 100); if (ps.length === 1) out.push({ attr: "ug", value: ps[0].v, docId: doc.id, text: doc.text }); }
   if (!out.some((f) => f.attr === "gap")) { const t = doc.title + ". " + doc.text; const py = t.match(/\b(?:12th|xii|class 12|puc|hsc|intermediate|higher secondary)\b[^.]{0,40}?\b(20[0-4]\d|19\d\d)\b/i); const ay = t.match(/\b(?:admission|admitted|joined|enrolled)\b[^;]{0,30}?\b(20[0-4]\d)\b/i) || t.match(/\b(20[0-4]\d)\b[^.;]{0,10}\b(?:admission|admitted|joined)\b/i); if (py && ay && +ay[1] >= +py[1]) out.push({ attr: "gap", value: +ay[1] - +py[1], docId: doc.id, text: t }); }
+  // a mark sheet named in its heading ("SSLC mark sheet", "Diploma final statement"): the percentage in its body is that mark
+  for (const [a, rx] of [["tenth", RX.tenth], ["twelfth", RX.twelfth], ["diploma", RX.diploma]] as [Attr, RegExp][]) {
+    if (out.some((f) => f.attr === a) || !rx.test(doc.title)) continue;
+    const others = [RX.tenth, RX.twelfth, RX.diploma].filter((r) => r !== rx && r.test(doc.title));
+    if (others.length) continue;
+    const pm = doc.text.match(/(\d{2,3}(?:\.\d{1,2})?)\s*%/) || doc.text.match(/\b(?:percentage|aggregate|total)\s*[:=-]?\s*(\d{2,3}(?:\.\d{1,2})?)\b(?!\s*\/)/i);
+    if (pm && +pm[1] <= 100) out.push({ attr: a, value: +pm[1], docId: doc.id, text: doc.title + ": " + pm[0] });
+  }
   // a supplementary / re-exam whose result is awaited: the backlog position is not known yet
   { const t = doc.title + ". " + doc.text; if (!out.some((f) => f.attr === "backlogs") && /\b(supplementary|re-?exam\w*|backlogs?|atkt|kts?|arrears?|re-?appear\w*)\b/i.test(t) && /\bresults?\s*(?:[:=-]\s*|is\s+|are\s+)?(?:awaited|pending|not (?:yet )?(?:declared|out|published)|due|expected)\b/i.test(t) && !(hints.skipClause && hints.skipClause(t))) out.push({ attr: "backlogs", value: "unknown", docId: doc.id, text: t.slice(0, 200) }); }
   // a CGPA put under revision or barred from use: no usable CGPA
