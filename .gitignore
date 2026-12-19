@@ -4,3 +4,5 @@ dist
 *.log
 web/node_modules
 web/dist
+.out
+.base

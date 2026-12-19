@@ -7,7 +7,8 @@ const DIGITW: Record<string, string> = { zero: "0", one: "1", two: "2", three: "
 // "seven point two" -> "7.2"
 export function wordsToNumbers(s: string): string {
   s = s.replace(/\b(not lower than|not less than|not below|at least|minimum(?: of)?|above|over|more than|less than|below|under|up to|at most|maximum(?: of)?)\s+(one|two|three|four|five|six|seven|eight|nine|ten)\b(?!\s+point)/gi, (_m, a: string, w: string) => a + " " + ({ one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10" } as Record<string, string>)[w.toLowerCase()]);
-  s = s.replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten)\s+(?=(?:or (?:above|more|higher|below|less|fewer)|and above|cgpa|year|years|backlogs?|arrears?|lpa)\b)/gi, (w) => ({ one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10" } as Record<string, string>)[w.trim().toLowerCase()] + " ");
+  s = s.replace(/\b(?:back[- ]?papers?|carry[- ]?overs?(?=\s*(?:\(|:|-|papers?|subjects?|courses?)))\b/gi, "backlogs");
+  s = s.replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten)\s+(?=(?:or (?:above|more|higher|below|less|fewer)|and above|cgpa|year|years|(?:live |active |standing |pending |current )?(?:backlogs?|arrears?|kts?|atkts?)|lpa)\b)/gi, (w) => ({ one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10" } as Record<string, string>)[w.trim().toLowerCase()] + " ");
   s = s.replace(/\b(cgpa|gpa|attendance)(\s*(?:of|is|:|=|-)?\s*)(one|two|three|four|five|six|seven|eight|nine|ten)\b(?!\s+point)/gi, (_m, a: string, sep: string, w: string) => a + sep + ({ one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10" } as Record<string, string>)[w.toLowerCase()]);
   return s.replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten)\s+point\s+((?:zero|one|two|three|four|five|six|seven|eight|nine)(?:\s+(?:zero|one|two|three|four|five|six|seven|eight|nine))*)\b/gi,
     (_m, a: string, b: string) => (a.toLowerCase() === "ten" ? "10" : DIGITW[a.toLowerCase()]) + "." + b.split(/\s+/).map((w) => DIGITW[w.toLowerCase()]).join(""));
@@ -55,7 +56,7 @@ const RX = {
 };
 
 const BRANCHES: [string, RegExp][] = [
-  ["CSE", /\b(cse|c\.s\.e\.?|computer science(?: (?:and|&) engineering)?|computer engineering|comp(?:uter)? sci\.?|cs)\b/i],
+  ["CSE", /\b(cse|c\.s\.e\.?|computer science(?: (?:and|&) engineering)?|computer engineering|comp(?:uter)? sci\.?|cs|comps|computer(?=\s*(?:\/|,|&)\s*(?:it|ece|e&tc|entc|ai|aids|ai-ds|eee|ee|mech|civil|it\b))|computer(?=\s*(?:\)|$|\n|sem\b|semester\b|engg\b|dept\b|branch\b|batch\b|20\d\d)))\b/i],
   ["IT", /\b(it|information technology|i\.t\.)\b/],
   ["IT", /\binformation technology\b/i],
   ["ECE", /\b(ece|e\.c\.e\.?|electronics (?:and|&) communication(?: engineering)?|electronics and telecommunication|e&tc|entc|etc)\b/i],
@@ -136,7 +137,7 @@ export function parseDate(s: string): number | null {
   m = s.match(/\b(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})\b/); if (m) return Date.UTC(+m[3], +m[2] - 1, +m[1]);
   return null;
 }
-const DEGREES: [string, RegExp][] = [["BTECH", /\b(b\.?\s?tech|b\.?\s?e\.?(?=[\s/,)])|btech|bachelor of (?:technology|engineering))\b/i], ["MTECH", /\b(m\.?\s?tech|m\.?\s?e\.?(?=[\s/,)]))\b/i], ["MCA", /\b(mca|master of computer applications)\b/i], ["BCA", /\bbca\b/i], ["MBA", /\bmba\b/i], ["BSC", /\bb\.?\s?sc\b/i], ["MSC", /\bm\.?\s?sc\b/i], ["DIPLOMA", /\bdiploma (?:holders?|students?|programme)\b/i]];
+const DEGREES: [string, RegExp][] = [["BTECH", /\b(b\.?\s?tech|b\.?\s?e\.?(?=[\s/,)])|btech|bachelor of (?:technology|engineering))\b/i], ["MTECH", /\b(?:[mM]\.?\s?[tT][eE][cC][hH]\b|M\.\s?E\.?(?=[\s/,)]|$)|ME(?=\s+(?:in|\(|-|\u2013)\s*[A-Z][a-z]))/], ["MCA", /\b(mca|master of computer applications)\b/i], ["BCA", /\bbca\b/i], ["MBA", /\bmba\b/i], ["BSC", /\bb\.?\s?sc\b/i], ["MSC", /\bm\.?\s?sc\b/i], ["DIPLOMA", /\bdiploma (?:holders?|students?|programme)\b/i]];
 export function degreesIn(s: string): string[] { return DEGREES.filter(([, rx]) => rx.test(s)).map(([d]) => d); }
 
 // ---------- policy criteria extraction ----------
@@ -148,9 +149,17 @@ const NEG_ELIG = /\b(not eligible|ineligible|not be eligible|disqualif\w*|barred
 function invert(op: Op): Op { return ({ ">=": "<", ">": "<=", "<=": ">", "<": ">=" } as Record<string, Op>)[op] ?? op; }
 const HAS_OP = /(greater than|strictly|at least|minimum|\bmin\b|not (?:be )?(?:less|lower) than|no less than|not below|below|above|more than|less than|or (?:above|more|higher|better)|and above|>=|<=|>|<|cut-?off|at most|maximum|\bmax\b|no more than|not more than|up to|upto)/i;
 
+/** the part of a notice that is in force: quoted earlier notices ("> ...", "--- earlier notice (superseded) ---") are history, not rules */
+export function inForceText(t: string): string {
+  const cut = t.search(/\n[ \t-]*(?:-{2,}|={2,}|\*{2,})?\s*(?:earlier|previous|old|original|superseded|quoted)\s+(?:notice|circular|version|criteria|text|message|mail)\b[^\n]*(?:superseded|withdrawn|for reference|quoted|below|follows|:|-{2,})|\n[ \t]*(?:-{3,}\s*)?(?:original message|forwarded message)\b|\n[ \t]*on [^\n]{5,80}\bwrote:/i);
+  let s = cut > 0 ? t.slice(0, cut) : t;
+  const unq = s.split("\n").filter((l) => !/^\s*>/.test(l)).join("\n");
+  if (unq.trim().length > 20 && /\d/.test(unq)) s = unq;
+  return s;
+}
 export function criteriaFromPolicy(doc: Doc): Criterion[] {
   const out: Criterion[] = [];
-  const text = wordsToNumbers(doc.title + ". " + doc.text).replace(/\b(batch|graduating batch|year of passing|branch(?:es)?|cgpa|attendance)\s*\|\s*/gi, "$1 only ").replace(/\s*\|\s*/g, ": ");
+  const text = wordsToNumbers(doc.title + ". " + inForceText(doc.text)).replace(/\b(batch|graduating batch|year of passing|branch(?:es)?|cgpa|attendance)\s*\|\s*/gi, "$1 only ").replace(/\s*\|\s*/g, ": ");
   const add = (attr: Attr, op: Op, value: number | string[] | boolean, c: string, extra?: number) => {
     const cr: Criterion = { attr, op, value, text: c, docId: doc.id, ...(extra != null ? { extra } : {}) };
     const i = out.findIndex((x) => x.attr === attr);
@@ -481,6 +490,29 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
   }
   if (!out.some((f) => f.attr === "ug") && /\b(graduation|degree|ug|b\.?\s?com|b\.?\s?sc|bca|ba)\b[^.]{0,20}\b(marksheet|mark sheet|marks|result|percentage|aggregate)\b/i.test(doc.title)) { const ps = numbersIn(doc.text).filter((n) => n.pct && n.v <= 100); if (ps.length === 1) out.push({ attr: "ug", value: ps[0].v, docId: doc.id, text: doc.text }); }
   if (!out.some((f) => f.attr === "gap")) { const t = doc.title + ". " + doc.text; const py = t.match(/\b(?:12th|xii|class 12|puc|hsc|intermediate|higher secondary)\b[^.]{0,40}?\b(20[0-4]\d|19\d\d)\b/i); const ay = t.match(/\b(?:admission|admitted|joined|enrolled)\b[^;]{0,30}?\b(20[0-4]\d)\b/i) || t.match(/\b(20[0-4]\d)\b[^.;]{0,10}\b(?:admission|admitted|joined)\b/i); if (py && ay && +ay[1] >= +py[1]) out.push({ attr: "gap", value: +ay[1] - +py[1], docId: doc.id, text: t }); }
+  // backlog lists: "ATKT: Sem IV - AoA (live); Sem V - CN (live)", "Courses pending clearance: MA2102", "Arrears: nil"
+  if (!out.some((f) => f.attr === "backlogs" && f.value !== "unknown")) {
+    const t = wordsToNumbers(doc.text);
+    for (const m of t.matchAll(/(?:^|\n)[ \t>*-]*(?:active\s+|live\s+|current\s+|pending\s+|standing\s+)?(atkts?|kts?|backlogs?|arrears?|(?:courses?|subjects?|papers?)\s+(?:pending(?: clearance)?|not (?:yet )?cleared|uncleared|to be (?:cleared|repeated))|pending (?:courses?|subjects?|papers?))\s*(?:\([^)\n]*\))?\s*[:=-]\s*([^\n]+)/gi)) {
+      const line = m[0];
+      if (hints.skipClause && hints.skipClause(line)) continue;
+      const v = m[2].trim();
+      if (/\b(await\w*|cannot|can't|to be (?:updated|declared|confirmed|known)|withheld|not (?:yet )?(?:received|declared|available|known|updated)|pending (?:result|declaration|verification)|under (?:review|verification)|tbd|tba|unknown)\b|^(?:--|\?|\u2014\s*\()/i.test(v)) break;
+      let count: number | null = null, hist = 0;
+      if (/^(?:nil|none|no|zero|0|-|\u2014|n\/?a)\b/i.test(v)) count = 0;
+      else if (/^\d{1,2}\b(?![.\/:]\d)/.test(v)) count = parseInt(v, 10);
+      else {
+        const items = v.split(/\s*[;,]\s*|\s+and\s+/).map((s) => s.trim()).filter((s) => s.length > 1);
+        if (!items.length) continue;
+        const cleared = items.filter((s) => /\b(cleared|passed|cleared in|since cleared)\b/i.test(s) && !/\b(not|yet to|un)\s*cleared\b/i.test(s));
+        count = items.length - cleared.length; hist = items.length;
+      }
+      if (count === null) continue;
+      const i = out.findIndex((f) => f.attr === "backlogs"); const f = { attr: "backlogs" as Attr, value: count, docId: doc.id, text: line.trim() }; if (i < 0) out.push(f); else out[i] = f;
+      if (count > 0 || hist > 0) { const j = out.findIndex((f) => f.attr === "backlog_history"); if (j < 0) out.push({ attr: "backlog_history" as Attr, value: Math.max(count, hist), docId: doc.id, text: line.trim() }); }
+      break;
+    }
+  }
   // a required certification is judged on the whole record
   for (const k of hints.certKeys) {
     const t = doc.title + ". " + doc.text;

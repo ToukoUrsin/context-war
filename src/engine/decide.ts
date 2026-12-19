@@ -12,9 +12,9 @@ export interface Result {
   trace: { student: string; drive: string; criteria: CriterionResult[]; docs: DocView[]; };
 }
 
-const UNOFFICIAL = /\b(channel|slack|discord|teams chat|dm|direct message|thread|#\w+|unofficial|not (?:attested|verified|official)|unattested|self[- ]?(?:prepared|calculated|computed|submitted|uploaded)|uploaded by (?:the )?(?:student|candidate|applicant|him|her)|submitted by (?:the )?(?:student|candidate|applicant)|resume|curriculum vitae|whats\s?app|chat|sms|text message|telegram|instagram|twitter|tweet|social media|linkedin post|reddit|forum|group (?:message|chat)|forwarded|fwd|rumou?r|hearsay|unverified|informal|screenshot|self[- ]?(?:declared|reported|attested|certified)|student(?:'s)? (?:note|statement|message|request|email|appeal|claim|self)|parent|father|mother|guardian|friend|classmate|senior|alumn\w*|recruiter (?:said|told|mentioned)|verbal(?:ly)?|phone call|voicemail|hallway|overheard|anonymous|personal (?:note|message)|requester|applicant(?:'s)? (?:message|email|claim)|claim(?:s|ed)?|candidate(?:'s)? (?:message|email))\b/i;
+const UNOFFICIAL = /\b(channel|slack|discord|teams chat|dm|direct message|thread|#\w+|unofficial|not (?:attested|verified|official)|unattested|self[- ]?(?:prepared|calculated|computed|submitted|uploaded)|uploaded by (?:the )?(?:student|candidate|applicant|him|her)|submitted by (?:the )?(?:student|candidate|applicant)|resume|curriculum vitae|whats\s?app|chat|sms|text message|telegram|instagram|twitter|tweet|social media|linkedin post|reddit|forum|group (?:message|chat)|forwarded|fwd|rumou?r|hearsay|unverified|informal|screenshot|self[- ]?(?:declared|reported|attested|certified)|student(?:'s)? (?:note|statement|message|request|email|appeal|claim|self)|parent(?!\s*(?:branch|department|dept|programme|program|discipline|institute|university|course|degree))|father|mother|guardian|friend|classmate|senior(?!\s+(?:secondary|school))|alumn\w*|recruiter (?:said|told|mentioned)|verbal(?:ly)?|phone call|voicemail|hallway|overheard|anonymous|personal (?:note|message)|requester|applicant(?:'s)? (?:message|email|claim)|claim(?:s|ed)?|candidate(?:'s)? (?:message|email))\b/i;
 const MESSAGEY_TYPE = /\b(email|e-mail|mail|message|msg|chat|whatsapp|sms|letter|post|comment|request|appeal|claim|forward|resume|cv)\b/i;
-const OFFICE = /\b(registrar|exam(?:ination)?s? (?:cell|branch|section|office|department|controller)|controller of exam\w*|coe|academic (?:office|section|records?)|records? office|placement (?:office|cell|department)|training (?:and|&) placement|t\s?&\s?p|tpo|tnp|dean|principal|university|official|verified|certified|transcript|marksheet|mark sheet|grade (?:card|sheet)|erp|system of record|student information system|sis|attendance (?:register|record|report)|accounts (?:office|section)|hostel office|disciplinary committee|office of)\b/i;
+const OFFICE = /\b(registrar|exam(?:ination)?s? (?:cell|branch|section|office|department|controller)|controller of exam\w*|coe|academic (?:office|section|records?)|records? office|placement (?:office|cell|department)|training (?:and|&) placement|t\s?&\s?p|tpo|tnp|dean|principal|university|official|verified|certified|transcript|marksheet|mark sheet|grade (?:card|sheet)|erp|system of record|student information system|sis|attendance (?:register|record|report)|accounts (?:office|section)|academic profile|student profile|statement of (?:grades|marks)|grade ?sheet|gradesheet|consolidated (?:marks|grade)\w*|exam(?:ination)? result|result sheet|master record|hostel office|disciplinary committee|office of)\b/i;
 const DRAFT = /\b(draft|proposed|tentative|provisional|preliminary|under (?:review|discussion|consideration)|not (?:yet )?(?:final|approved|official)|for discussion|superseded|outdated|obsolete|withdrawn|old version|previous version|earlier version|deprecated|rescinded|replaced by|no longer (?:valid|applies|applicable|in force)|archived|expired|invalid|cancelled|v0\.\d)\b/i;
 const FINAL = /\b(final|approved|ratified|published|notified|current|effective|confirmed|in force|official)\b/i;
 const CORRECTION = /\b(supplementary (?:exam(?:ination)?|result)s?[^.]{0,60}\b(?:cleared|passed)|(?:cleared|passed)[^.]{0,60}\bsupplementary|update to|official update|superseding|supersedes|reset to|revoked|rescinded|withdrawn|correction|corrected|corrigendum|errat\w*|amend\w*|rectif\w*|revised (?:record|entry|transcript|marks?|grade|cgpa|result)|updated (?:record|entry|transcript|marks?|grade|cgpa|result)|re-?evaluat\w*|revaluat\w*|supersed\w*|replaces|in place of|instead of|wrongly|incorrectly|clerical error|typo|data entry error|should (?:read|have been))\b/i;
@@ -32,7 +32,14 @@ function rollNumbers(s: string): string[] {
   return [...new Set(out)];
 }
 function escapeRx(s: string): string { return s.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&"); }
-function mentions(doc: Doc, name: string): boolean { return new RegExp("\\b" + escapeRx(name) + "\\b", "i").test(doc.full); }
+function mentions(doc: Doc, name: string): boolean {
+  if (new RegExp("\\b" + escapeRx(name) + "\\b", "i").test(doc.full)) return true;
+  // a company named only by its mail domain or site ("hr@mulamutha.example" for Mula-Mutha)
+  if (name.length < 4) return false;
+  const n = name.toLowerCase().replace(/[^a-z0-9]/g, "");
+  for (const m of doc.full.matchAll(/(?:@|\bwww\.|https?:\/\/)([a-z0-9-]{4,})\./gi)) if (m[1].toLowerCase().replace(/-/g, "").startsWith(n)) return true;
+  return false;
+}
 
 function dateValue(d: Doc): number | null {
   const s = (d.date ?? "") + " " + d.full;
@@ -45,6 +52,8 @@ function dateValue(d: Doc): number | null {
   const months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
   const t = s.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\.?,?\s+(20\d\d)\b/i) || s.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(20\d\d)\b/i);
   if (t) { if (/^\d/.test(t[1])) return Date.UTC(+t[3], months.indexOf(t[2].slice(0, 3).toLowerCase()), +t[1]); return Date.UTC(+t[3], months.indexOf(t[1].slice(0, 3).toLowerCase()), +t[2]); }
+  const my = (d.title + " " + d.text.slice(0, 100)).match(/(?<!\b(?:for|till|until|by|before|after|from|since|to)\s+)\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?[\s,'-]+(20\d\d)\b(?!\s+(?:drives?|batch|session|exams?|onwards))/i);
+  if (my) return Date.UTC(+my[2], months.indexOf(my[1].slice(0, 3).toLowerCase()), 1);
   const ny = s.match(/\b(\d{1,2})(?:st|nd|rd|th)?\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b/i) || s.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+(\d{1,2})(?:st|nd|rd|th)?\b/i);
   if (ny) { if (/^\d/.test(ny[1])) return Date.UTC(2000, months.indexOf(ny[2].slice(0, 3).toLowerCase()), +ny[1]); return Date.UTC(2000, months.indexOf(ny[1].slice(0, 3).toLowerCase()), +ny[2]); }
   return null;
@@ -64,7 +73,7 @@ function isUnofficial(d: Doc): boolean {
   if (/^\W*[A-Z][a-z]+(?: [A-Z][a-z]+)?(?:'s)?\s+(?:email|e-mail|mail|message|whatsapp|chat|sms|letter|note|request|appeal)\b/i.test(d.title || body) && !OFFICE.test((d.title || body).slice(0, 60).split(/\s+to\s+/i)[0])) return true;
   if (/^[A-Z][a-z]+(?: [A-Z][a-z]+)? to (?:the )?[a-z]/.test(d.title) && !/^(Addendum|Amendment|Correction|Corrigendum|Update|Notice|Reply|Response|Circular|Changes?|Revision|Appendix|Annexure|Supplement|Erratum|Errata|Modification|Clarification|Extension|Change)\b/i.test(d.title) && !OFFICE.test(head)) return true;           // "Meghna to coordinator"
   if (/^[A-Z][a-z]+(?: [A-Z][a-z]+)?\s*:\s/.test(body) && !OFFICE.test(head + " " + body.slice(0, 40)) && /(\bI\b|\bme\b|\bmy\b|\byou\b|\bbro\b|\byaar\b|\?|!|\blol\b|\bhai\b|\bna\b)/.test(body.slice(0, 120)) && !POLICY_HINT.test(head)) return true; // chat speaker label
-  if (/\b(yaar|bhai|bro|mein|tha|hai|kar|hoga|nahi|kya|lol|pls|plz)\b/.test(body) && !OFFICE.test(head)) return true;
+  if (/\b(yaar|bhai|bro|mein|tha|hai|kar|hoga|nahi|kya|lol|pls|plz)\b/.test(body) && !OFFICE.test(head + " " + body.slice(0, 80))) return true;
   if (/\b(submitted|uploaded|sent|written|prepared) by\s+[A-Z][a-z]+/.test(d.title) && !OFFICE.test(d.title)) return true;
   if (MESSAGEY_TYPE.test(head) && !OFFICE.test(head)) return true;
   if (/^(hi|hello|dear|respected|sir|ma'am|madam)\b/i.test(body) && !OFFICE.test(head)) return true;
@@ -221,8 +230,11 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   if (!pool.length && policyDocs.filter((d) => !isDraft(d)).length === 1 && /\b(?:-style|style|like|similar|type of)\b/i.test(q)) pool = policyDocs;   // a loosely named drive and one policy in the packet
   const supersededIds = new Set<string>();
   let withdrawNotice: string | null = null;
+  // a final that keeps the draft's other rules ("only change from the draft JD: CGPA 7.0; all other criteria remain as per the draft") makes the draft its base
+  const KEEPS_DRAFT = /\b(?:all |the )?other (?:criteria|conditions|requirements|terms|rules|clauses)\b[^.]{0,40}\b(?:remain|stay|continue|unchanged|as per|same as)\b[^.]{0,40}\bdraft\b|\bonly change\b[^.]{0,40}\bdraft\b|\bdraft\b[^.]{0,60}\b(?:otherwise|other(?:wise)? criteria|rest)\b[^.]{0,20}\b(?:stands?|remains?|unchanged)\b/i;
+  const draftKept = docs.some((d) => !unofficial.has(d.id) && isPolicyDoc.get(d.id) && !isDraft(d) && KEEPS_DRAFT.test(d.full));
   for (const d of pool) {
-    if (isDraft(d)) supersededIds.add(d.id);
+    if (isDraft(d) && !(draftKept && !/\b(withdrawn|superseded|cancelled|scrapped)\b/i.test(d.full))) supersededIds.add(d.id);
   }
   for (const d of docs) {
     if (unofficial.has(d.id)) continue;
@@ -259,7 +271,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   }
   if (opts.ignoreAuthority) supersededIds.clear();
   const governing = pool.filter((d) => !supersededIds.has(d.id));
-  const isAmend = (p: Doc) => /\b(addendum|corrigendum|amendment|erratum|notice of change|change notice|amendment notice)\b/i.test(p.full) || /\b(revised|revision|update|amended|correction)\b/i.test(p.title + " " + p.type) || /\b(cut-?off|criteri\w+|threshold|minimum)\b[^.]{0,40}\b(lowered|raised|revised|reduced|relaxed|changed|amended)\b/i.test(p.text);
+  const isAmend = (p: Doc) => /\b(addendum|corrigendum|amendment|erratum|notice of change|change notice|amendment notice)\b/i.test(p.full) || (KEEPS_DRAFT.test(p.full) && !isDraft(p)) || /\b(revised|revision|update|amended|correction)\b/i.test(p.title + " " + p.type) || /\b(cut-?off|criteri\w+|threshold|minimum)\b[^.]{0,40}\b(lowered|raised|revised|reduced|relaxed|changed|amended)\b/i.test(p.text);
   const ordered = [...governing].sort((a, b) => (isAmend(a) ? 1 : 0) - (isAmend(b) ? 1 : 0) || (dateValue(a) ?? 0) - (dateValue(b) ?? 0) || a.order - b.order);
   const criteriaFromPolicyConv = new Map<string, [number, number]>();
   for (const p of governing) { const cs: any = criteriaFromPolicy(p); if (cs._conv) criteriaFromPolicyConv.set(p.id, cs._conv); }
