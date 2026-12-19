@@ -60,6 +60,7 @@ function isUnofficial(d: Doc): boolean {
   if (/@(?:gmail|yahoo|outlook|hotmail|rediffmail|icloud|proton)\.|\bpersonal (?:email|gmail|account|phone)\b|\b(?:sent|forwarded|posted|written|shared) by (?:the )?(?:student|candidate|applicant|[A-Z][a-z]+ [A-Z][a-z]+)\b(?![^.]{0,30}\b(?:office|cell|registrar|section)\b)/.test(d.full)) return true;
   if (/^\W*(?:message|email|e-mail|mail|chat|note|letter|whatsapp|sms)\s+(?:from|by)\s+(?!the\s+(?:registrar|exam|placement|training|accounts|academic|controller|dean|principal|tpo)\b)/i.test(d.title || body)) return true;
   if (UNOFFICIAL.test(head)) return true;
+  if (/^\W*[A-Z][a-z]+(?: [A-Z][a-z]+)?(?:'s)?\s+(?:email|e-mail|mail|message|whatsapp|chat|sms|letter|note|request|appeal)\b/i.test(d.title || body) && !OFFICE.test((d.title || body).slice(0, 60).split(/\s+to\s+/i)[0])) return true;
   if (/^[A-Z][a-z]+(?: [A-Z][a-z]+)? to (?:the )?[a-z]/.test(d.title) && !/^(Addendum|Amendment|Correction|Corrigendum|Update|Notice|Reply|Response|Circular|Changes?|Revision|Appendix|Annexure|Supplement|Erratum|Errata|Modification|Clarification|Extension|Change)\b/i.test(d.title) && !OFFICE.test(head)) return true;           // "Meghna to coordinator"
   if (/^[A-Z][a-z]+(?: [A-Z][a-z]+)?\s*:\s/.test(body) && !OFFICE.test(head + " " + body.slice(0, 40)) && /(\bI\b|\bme\b|\bmy\b|\byou\b|\bbro\b|\byaar\b|\?|!|\blol\b|\bhai\b|\bna\b)/.test(body.slice(0, 120)) && !POLICY_HINT.test(head)) return true; // chat speaker label
   if (/\b(yaar|bhai|bro|mein|tha|hai|kar|hoga|nahi|kya|lol|pls|plz)\b/.test(body) && !OFFICE.test(head)) return true;
@@ -96,10 +97,11 @@ function policyScore(d: Doc): number {
   const crit = criteriaFromPolicy(d).length;
   if (!crit) return 0;
   if (POLICY_HINT.test(d.full)) s += 3;
-  else if (/\b(drive|recruitment|hiring)\b/i.test(d.title) && /\b(final|criteria|eligib\w*|requirements?)\b/i.test(d.title + " " + d.type)) s += 3;
+  else if (/\b(drive|recruitment|hiring)\b/i.test(d.title || d.text.slice(0, 90)) && /\b(final|criteria|eligib\w*|requirements?)\b/i.test(d.title + " " + d.type + " " + d.text.slice(0, 90))) s += 3;
+  else if (/^\s*drive\s*:/im.test(d.text)) s += 3;
   s += Math.min(crit * 2, 4);
   if (/\b(students?|candidates?|applicants?)\b[^.]{0,40}\b(must|should|need|required|eligible|allowed|with)\b/i.test(d.text)) s += 2;
-  if (/\b(minimum|at least|cut-?off|or above|or higher|not below|no more than|at most|maximum|required|must|only)\b/i.test(d.text) || /\d\s*\+/.test(d.text)) s += 2;
+  if (/\b(minimum|at least|cut-?off|or above|or higher|not below|no more than|at most|maximum|required|must|only)\b/i.test(d.text) || /\d\s*\+/.test(d.text) || /(?:>=|<=|\u2265|\u2264)\s*\d|\bmin(?:imum)?\.?\s+[a-z ]{0,20}:\s*\d|\bnot allowed\b/i.test(d.text)) s += 2;
   // looks like a student's record rather than a rule
   if (/\b(roll|reg(?:istration)?\.? no|enrol(?:l)?ment|usn)\b|\b\d{2}[A-Z]{2,4}\d{2,4}\b/i.test(d.full)) s -= 4;
   if (/\b(has|had|scored|obtained|secured|holds|got|achieved)\b[^.]{0,30}\b(cgpa|gpa|backlogs?|attendance|marks|offer)/i.test(d.text) && !/\b(a|any|every|each|no) (?:student|candidate)s?\b|\b(?:students|candidates) who\b|\bwho has\b/i.test(d.text)) s -= 3;
@@ -111,7 +113,7 @@ function mentionsCompanyContext(d: Doc, n: string): boolean {
   return new RegExp("\\b" + e + "\\b[^.]{0,30}\\b(drive|recruit|hiring|offer|placement|interview|company|ltd|pvt|technologies|labs)\\b", "i").test(d.full) || new RegExp("\\b(drive|offer|placed|interview)\\b[^.]{0,20}\\b" + e + "\\b", "i").test(d.full);
 }
 
-const SOFT = new Set<Attr>(["batch", "placed", "disciplinary", "dues", "registered", "gap", "debarred", "lateral", "degree"]);
+const SOFT = new Set<Attr>(["batch", "placed", "disciplinary", "dues", "gap", "debarred", "lateral", "degree"]);
 export interface SolveOptions { ignoreAuthority?: boolean }
 export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   const { docs, question } = input;
@@ -204,9 +206,10 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   // ----- governing policy -----
   const policyDocs = docs.filter((d) => isPolicyDoc.get(d.id) && !unofficial.has(d.id));
   const driveTokensAll = driveTokens;
-  const mentionsCase = (d: Doc, t: string) => new RegExp("\\b" + escapeRx(t) + "\\b").test(d.full);
-  let relevantPolicies = policyDocs.filter((d) => !driveTokens.length || driveTokens.some((t) => mentionsCase(d, t)));
-  if (!relevantPolicies.length && driveTokens.length) relevantPolicies = policyDocs.filter((d) => driveTokens.some((t) => mentions(d, t)));
+  // policies for the named drive; when several match, keep those that match most of the drive's words ("Tarang Energy" vs "Tarang Retail")
+  const driveWords = scored.filter((x) => x !== studentRun && (x.s >= 0 || rollOnly)).flatMap((x) => x.r.words).filter((w) => !/^(Drive|Campus|Placement|Final|Policy)$/i.test(w));
+  let relevantPolicies = policyDocs.filter((d) => !driveTokens.length || driveTokens.some((t) => mentions(d, t)));
+  if (relevantPolicies.length > 1 && driveWords.length > 1) { const hits = (d: Doc) => driveWords.filter((w) => mentions(d, w)).length; const nd = relevantPolicies.filter((d) => !isDraft(d)); const mx = Math.max(...(nd.length ? nd : relevantPolicies).map(hits)); relevantPolicies = relevantPolicies.filter((d) => hits(d) >= mx); }
   // the institution's general placement policy (one student one job, etc.) governs every drive
   if (relevantPolicies.length) for (const d of policyDocs) if (/\b(?:placement|campus|recruitment)\s+(?:policy|rules|code of conduct)\b/i.test(d.title) && !relevantPolicies.includes(d) && !driveTokensAll.some((t) => false) && !/\b(?:drive|for the)\b[^.]{0,30}\b[A-Z][a-z]+\b/.test(d.title.replace(/placement policy/i, ""))) relevantPolicies.push(d);
   // a named drive with no matching policy: only policies that name no company at all may stand in
