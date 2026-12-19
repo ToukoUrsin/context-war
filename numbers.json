@@ -1,14 +1,14 @@
 {
- "engine_commit": "0713a5a",
- "commit": "0713a5a",
- "measured_at": "2026-12-19T05:02:11.413Z",
+ "engine_commit": "6f84d9d",
+ "commit": "6f84d9d",
+ "measured_at": "2026-12-19T05:05:55.190Z",
  "repo": "https://github.com/ToukoUrsin/context-war",
  "sets": {
   "dev": {
-   "cases": 489,
-   "mean_score": 99.5,
-   "decision_accuracy_pct": 100,
-   "mean_evidence_points": 59.5,
+   "cases": 517,
+   "mean_score": 99.2,
+   "decision_accuracy_pct": 99.8,
+   "mean_evidence_points": 59.3,
    "invalid": 0
   },
   "heldout": {
@@ -22,36 +22,36 @@
  "baselines": {
   "dev": {
    "always_insufficient": {
-    "cases": 489,
-    "mean_score": 31.7,
-    "decision_accuracy_pct": 28.6,
-    "mean_evidence_points": 20.2,
+    "cases": 517,
+    "mean_score": 32.3,
+    "decision_accuracy_pct": 28,
+    "mean_evidence_points": 21.1,
     "invalid": 0,
     "engine_minus_baseline_ci95": [
-     65,
-     70.8
+     63.7,
+     69.6
     ]
    },
    "keyword_grab": {
-    "cases": 489,
-    "mean_score": 50.9,
-    "decision_accuracy_pct": 34.4,
-    "mean_evidence_points": 37.2,
+    "cases": 517,
+    "mean_score": 51.4,
+    "decision_accuracy_pct": 35,
+    "mean_evidence_points": 37.4,
     "invalid": 6,
     "engine_minus_baseline_ci95": [
-     45.7,
-     50.8
+     45.6,
+     50.2
     ]
    },
    "no_authority_rules": {
-    "cases": 489,
-    "mean_score": 81,
-    "decision_accuracy_pct": 69.1,
-    "mean_evidence_points": 53.4,
+    "cases": 517,
+    "mean_score": 81.4,
+    "decision_accuracy_pct": 69.8,
+    "mean_evidence_points": 53.5,
     "invalid": 0,
     "engine_minus_baseline_ci95": [
-     16.2,
-     20.5
+     15.9,
+     21.4
     ]
    }
   },
@@ -105,5 +105,5 @@
    "value": "73"
   }
  ],
- "note": "Test packets were written and labelled by separate AI agents from the problem statement alone. They are ours, not the organiser's: the organiser's qualifying cases are hidden. Packets used while building: 489, mean 99.5. Held-out packets (never opened while building): 60, mean 95. Commit 0713a5a."
+ "note": "Test packets were written and labelled by separate AI agents from the problem statement alone. They are ours, not the organiser's: the organiser's qualifying cases are hidden. Packets used while building: 517, mean 99.2. Held-out packets (never opened while building): 60, mean 95. Commit 6f84d9d."
 }
