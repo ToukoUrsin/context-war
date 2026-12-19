@@ -325,7 +325,8 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     }
     const prevDoc = prev ? docs.find((d) => d.id === prev.docId)! : null;
     const amends = isAmend(p) || isAmend(prevDoc ?? p) && prevDoc !== null && isAmend(prevDoc);
-    const sameRank = prevDoc && !amends && !c.append && (dateValue(prevDoc) ?? -1) === (dateValue(p) ?? -1) && JSON.stringify(prev!.value) !== JSON.stringify(c.value) && prev!.op === c.op;
+    const bothAmend = prevDoc && isAmend(p) && isAmend(prevDoc) && prevDoc.id !== p.id && !new RegExp("\\b" + escapeRx(prevDoc.id) + "\\b").test(p.full) && !/\b(supersed\w*|replac\w*|in place of|instead of|withdraw\w*|cancel\w*)\b/i.test(p.full);
+    const sameRank = prevDoc && (!amends || bothAmend) && !c.append && (dateValue(prevDoc) ?? -1) === (dateValue(p) ?? -1) && JSON.stringify(prev!.value) !== JSON.stringify(c.value) && prev!.op === c.op;
     if (sameRank) rivals.set(c.attr, [...(rivals.get(c.attr) ?? [prev!]), c]);
     else rivals.delete(c.attr);
     criteria.set(c.attr, c);
@@ -354,7 +355,9 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     if (unofficial.has(d.id)) continue;
     const about = aboutTarget(d);
     if (about === "other") continue;
-    const corr = !opts.ignoreAuthority && CORRECTION.test(d.full);
+    // a status certificate that merely mentions backlogs cleared earlier through supplementary exams is a record, not a correction
+    const corrText = /\b(certificate|statement|status|register|extract|transcript|grade card|profile)\b/i.test(d.title + " " + d.text.slice(0, 80)) && !/\b(supplementary|re-?exam|revaluation|re-?evaluation)\b/i.test(d.title + " " + d.text.slice(0, 60)) ? d.full.replace(/\b(?:cleared|passed)\b[^.]{0,60}\bsupplementary\b[^.:]{0,30}|\bsupplementary\b[^.]{0,60}\b(?:cleared|passed)\b/gi, " ") : d.full;
+    const corr = !opts.ignoreAuthority && CORRECTION.test(corrText);
     if (corr) correctionIds.add(d.id);
     for (const f of factsFromRecord(d, corr, hints)) facts.push({ ...f, correction: corr, order: d.order, date: dateValue(d), about });
   }
@@ -430,7 +433,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     const degFact = facts.find((x) => x.attr === "degree" && x.about !== "other" && Array.isArray(x.value));
     const studentDeg = degFact ? (degFact.value as string[])[0] : undefined;
     if (attr === "branch" && studentDeg && addedDegrees.has(studentDeg)) { results.push({ ...base, status: "met", value: studentDeg + " (branch rule is for the original programmes)", factIds: [], note: "An addendum admits " + studentDeg + " students." }); continue; }
-    if (pf.status === "ok" && attr === "cgpa" && (cr as any).altPct != null && evaluate(cr, pf.facts[0].value, pf.facts[0].extra) === false) { const ug = pickFacts("ug"); if (ug.status === "ok" && typeof ug.facts[0].value === "number" && (ug.facts[0].value as number) >= (cr as any).altPct - 1e-9) { results.push({ ...base, rule: rule + " (or " + (cr as any).altPct + "%)", status: "met", value: ug.facts[0].value + "%", factIds: [ug.facts[0].docId], note: "Met through the percentage alternative." }); continue; } }
+    if (pf.status === "ok" && attr === "cgpa" && (cr as any).altPct != null && evaluate(cr, pf.facts[0].value, pf.facts[0].extra) === false) { const ug = pickFacts("ug"); if (ug.status === "ok" && typeof ug.facts[0].value === "number" && (ug.facts[0].value as number) >= (cr as any).altPct - 1e-9) { results.push({ ...base, rule: rule + " (or " + (cr as any).altPct + "%)", status: "met", value: ug.facts[0].value + "%", factIds: [ug.facts[0].docId], note: "Met through the percentage alternative." }); continue; } if (ug.status !== "ok") { results.push({ ...base, rule: rule + " (or " + (cr as any).altPct + "%)", status: "missing", value: pf.facts[0].value + " (percentage alternative not on record)", factIds: [pf.facts[0].docId], note: "The CGPA route fails but the percentage route cannot be checked." }); continue; } }
     if (pf.status === "missing" && attr === "cgpa" && (cr as any).altPct != null) { const ug = pickFacts("ug"); if (ug.status === "ok" && typeof ug.facts[0].value === "number") { const ok = (ug.facts[0].value as number) >= (cr as any).altPct - 1e-9; results.push({ ...base, rule: rule + " (or " + (cr as any).altPct + "%)", status: ok ? "met" : "failed", value: ug.facts[0].value + "%", factIds: [ug.facts[0].docId], note: "Met through the percentage alternative." }); continue; } }
     if (pf.status === "missing" && attr === "ug") { const conv = cr.conv ?? criteriaFromPolicyConv.get(cr.docId) ?? convDoc?.conv; const convFrom = cr.conv || criteriaFromPolicyConv.get(cr.docId) ? null : convDoc?.id; const cg = pickFacts("cgpa"); if (conv && cg.status === "ok" && typeof cg.facts[0].value === "number") { const pct = +(((cg.facts[0].value as number) - conv[0]) * conv[1]).toFixed(2); const ok = evaluate(cr, pct); results.push({ ...base, status: ok ? "met" : "failed", value: pct + "% (from CGPA " + cg.facts[0].value + " by the stated formula)", factIds: [...(convFrom ? [convFrom] : []), cg.facts[0].docId], note: "" }); continue; } }
     if (pf.status === "missing" && (SOFT.has(attr) && !(attr === "batch" && cr.soft === false) || cr.soft === true)) { results.push({ ...base, status: "met", value: "no record says otherwise", factIds: [], note: "Nothing in the packet shows this rule is broken." }); continue; }
