@@ -122,7 +122,7 @@ function policyScore(d: Doc): number {
   // a list of registrations, attendance or offers is a record, not a rule
   if (/\b(registrations? received|registered students|portal export|list of (?:registered )?students|attendance (?:list|record|sheet)|offer (?:register|list)|acceptance list|no-?show list)\b/i.test(d.title + " " + d.text.slice(0, 80))) s -= 5;
   // looks like a student's record rather than a rule
-  if (/\b(roll|reg(?:istration)?\.? no|enrol(?:l)?ment|usn)\b|\b\d{2}[A-Z]{2,4}\d{2,4}\b/i.test(d.full)) s -= 4;
+  if (/\b(roll|reg(?:istration)?\.? no|enrol(?:l)?ment|usn)\b|\b\d{2}[A-Z]{2,4}\d{2,4}\b/i.test(d.full) || /\b\d{4}[A-Z]{2,4}\d{4,8}\b/.test(d.full)) s -= 4;
   if (/\b(has|had|scored|obtained|secured|holds|got|achieved)\b[^.]{0,30}\b(cgpa|gpa|backlogs?|attendance|marks|offer)/i.test(d.text) && !/\b(a|any|every|each|no) (?:student|candidate)s?\b|\b(?:students|candidates) who\b|\bwho has\b/i.test(d.text)) s -= 3;
   return s;
 }
@@ -182,7 +182,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     if (recordHits && !policyHits) drive -= 2;
     if (/\b(is|does|can|should|will|would|has|may|was)\s+$/.test(before)) drive -= 3;
     // a name followed by its roll number in brackets is the student
-    if (/^\s*[\[(]\s*(?:roll\s*(?:no\.?)?\s*)?[A-Z0-9][A-Z0-9/-]{3,}\s*[\])]/i.test(after) && /\d/.test(after.slice(0, 20))) drive -= 4;
+    if (/^\s*[\[(]\s*(?:(?:roll|reg(?:istration)?|enrol+ment|enrl|enr|prn|usn|id|reg\.)\s*(?:no\.?|number)?\s*[:#.]?\s*)?[A-Z0-9][A-Z0-9/-]{3,}\s*[\])]/i.test(after) && /\d/.test(after.slice(0, 30))) drive -= 4;
     return drive;
   };
   const scored = runs.map((r) => ({ r, s: scoreRun(r) })).filter((x) => !(q.slice(Math.max(0, x.r.start - 1), x.r.start) === "(" && q.slice(x.r.end, x.r.end + 1) === ")") || rollNumbers(q.slice(Math.max(0, x.r.start - 25), x.r.start)).length > 0);
