@@ -17,7 +17,7 @@ export function wordsToNumbers(s: string): string {
   s = s.replace(/\b(?:should|shall|is to|must|may)\s+be\s+read\s+as\s+(\d+(?:\.\d+)?%?)/gi, "revised to $1");
   s = s.replace(/\b(not lower than|not less than|not below|at least|minimum(?: of)?|above|over|more than|less than|below|under|up to|at most|maximum(?: of)?)\s+(one|two|three|four|five|six|seven|eight|nine|ten)\b(?!\s+point)/gi, (_m, a: string, w: string) => a + " " + ({ one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10" } as Record<string, string>)[w.toLowerCase()]);
   s = s.replace(/\b(?:back[- ]?papers?|carry[- ]?overs?(?=\s*(?:\(|:|-|papers?|subjects?|courses?)))\b/gi, "backlogs");
-  s = s.replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten)\s+(?=(?:or (?:above|more|higher|below|less|fewer)|and above|cgpa|year|years|(?:live |active |standing |pending |current )?(?:backlogs?|arrears?|kts?|atkts?)|lpa)\b)/gi, (w) => ({ one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10" } as Record<string, string>)[w.trim().toLowerCase()] + " ");
+  s = s.replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten)\s+(?=(?:or (?:above|more|higher|below|less|fewer)|and above|cgpa|(?:gap |drop |break )?years?|(?:live |active |standing |pending |current )?(?:backlogs?|arrears?|kts?|atkts?)|lpa)\b)/gi, (w) => ({ one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10" } as Record<string, string>)[w.trim().toLowerCase()] + " ");
   s = s.replace(/\b(cgpa|gpa|attendance)(\s*(?:of|is|:|=|-)?\s*)(one|two|three|four|five|six|seven|eight|nine|ten)\b(?!\s+point)/gi, (_m, a: string, sep: string, w: string) => a + sep + ({ one: "1", two: "2", three: "3", four: "4", five: "5", six: "6", seven: "7", eight: "8", nine: "9", ten: "10" } as Record<string, string>)[w.toLowerCase()]);
   return s.replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten)\s+point\s+((?:zero|one|two|three|four|five|six|seven|eight|nine)(?:\s+(?:zero|one|two|three|four|five|six|seven|eight|nine))*)\b/gi,
     (_m, a: string, b: string) => (a.toLowerCase() === "ten" ? "10" : DIGITW[a.toLowerCase()]) + "." + b.split(/\s+/).map((w) => DIGITW[w.toLowerCase()]).join(""));
@@ -494,6 +494,8 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
       const zero = /\b(no|zero|nil|without)\b[^.]{0,25}gap/i.test(c) || /\bgap\b[^.]{0,20}?(?:[:=-]|is|of)?\s*(?:none|nil|no|zero|0)\b/i.test(c);
       const yr = c.match(/\bgap\b[^.;]{0,25}?(\d{1,2}(?:\.\d)?)\s*(?:years?|yrs?)\b/i) || c.match(/(\d{1,2}(?:\.\d)?)[- ]?(?:years?|yrs?)(?:'s)?\s+(?:of\s+)?(?:education(?:al)?\s+)?gap\b/i);
       const mo = c.match(/\b(?:years?|yrs?)\s*(?:and\s+)?(\d{1,2})\s*months?\b/i);
+      const gy = !yr ? c.match(/\b(\d{1,2}|a|an|single|one)\s+(?:gap|drop|break)\s+years?\b/i) : null;
+      if (gy && !zero) { add("gap", /^\d+$/.test(gy[1]) ? +gy[1] : 1, c); continue; }
       const moOnly = !yr && c.match(/\bgap\b[^.;]{0,25}?(\d{1,2})\s*months?\b/i);
       if (zero) add("gap", 0, c); else if (yr) add("gap", +(parseFloat(yr[1]) + (mo ? +mo[1] / 12 : 0)).toFixed(3), c); else if (moOnly) add("gap", +(+moOnly[1] / 12).toFixed(3), c);
       else { const ys = [...c.matchAll(/\b(19|20)\d\d\b/g)].map((m) => +m[0]); if (/\bgap\b/i.test(c) && ys.length === 2) add("gap", Math.max(0, Math.abs(ys[1] - ys[0])), c); }
