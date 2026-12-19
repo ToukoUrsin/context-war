@@ -1,0 +1,47 @@
+{
+ "measured_at": "2026-12-19T05:17:07.775Z",
+ "commit": "f46dd90",
+ "engine_commit": "154eaa9",
+ "final": {
+  "cases": 60,
+  "mean_score": 82.7,
+  "decision_accuracy_pct": 73.3,
+  "mean_evidence_points": 53.4,
+  "invalid": 0
+ },
+ "baselines": {
+  "always_insufficient": {
+   "cases": 60,
+   "mean_score": 24.7,
+   "decision_accuracy_pct": 31.7,
+   "mean_evidence_points": 12.1,
+   "invalid": 0,
+   "engine_minus_baseline_ci95": [
+    49.5,
+    66.6
+   ]
+  },
+  "keyword_grab": {
+   "cases": 60,
+   "mean_score": 40.5,
+   "decision_accuracy_pct": 35,
+   "mean_evidence_points": 26.5,
+   "invalid": 0,
+   "engine_minus_baseline_ci95": [
+    32.4,
+    52.2
+   ]
+  },
+  "no_authority_rules": {
+   "cases": 60,
+   "mean_score": 68.1,
+   "decision_accuracy_pct": 53.3,
+   "mean_evidence_points": 46.8,
+   "invalid": 0,
+   "engine_minus_baseline_ci95": [
+    8.1,
+    22.7
+   ]
+  }
+ }
+}
