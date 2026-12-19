@@ -4,7 +4,7 @@
 
 - Live: https://hk-klymb-ai-hackathon-202.fly.dev
 - API: `POST https://hk-klymb-ai-hackathon-202.fly.dev/api/context-war`
-- Deployed commit: <!--commit-->the live server reports its build commit at `/health`; the reader itself last changed in `27e7c19`, and the numbers below were measured on `27e7c19`<!--/commit-->
+- Deployed commit: **72ece2a** (any later commits change documentation only; `/health` on the live URL reports the build). <!--commit-->the live server reports its build commit at `/health`; the reader itself last changed in `27e7c19`, and the numbers below were measured on `27e7c19`<!--/commit-->
 - Problem: Klymb Vibe Code Hackathon 2026, Problem 1 "Context War"
 
 ## Inputs and outputs
