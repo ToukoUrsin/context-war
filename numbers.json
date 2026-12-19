@@ -1,11 +1,11 @@
 {
- "engine_commit": "008c898",
- "commit": "008c898",
- "measured_at": "2026-12-19T04:56:31.765Z",
+ "engine_commit": "0713a5a",
+ "commit": "0713a5a",
+ "measured_at": "2026-12-19T05:02:11.413Z",
  "repo": "https://github.com/ToukoUrsin/context-war",
  "sets": {
   "dev": {
-   "cases": 430,
+   "cases": 489,
    "mean_score": 99.5,
    "decision_accuracy_pct": 100,
    "mean_evidence_points": 59.5,
@@ -22,36 +22,36 @@
  "baselines": {
   "dev": {
    "always_insufficient": {
-    "cases": 430,
-    "mean_score": 30.9,
-    "decision_accuracy_pct": 28.8,
-    "mean_evidence_points": 19.4,
+    "cases": 489,
+    "mean_score": 31.7,
+    "decision_accuracy_pct": 28.6,
+    "mean_evidence_points": 20.2,
     "invalid": 0,
     "engine_minus_baseline_ci95": [
-     66.1,
-     70.9
+     65,
+     70.8
     ]
    },
    "keyword_grab": {
-    "cases": 430,
+    "cases": 489,
     "mean_score": 50.9,
-    "decision_accuracy_pct": 34.2,
-    "mean_evidence_points": 37.3,
-    "invalid": 3,
+    "decision_accuracy_pct": 34.4,
+    "mean_evidence_points": 37.2,
+    "invalid": 6,
     "engine_minus_baseline_ci95": [
-     46.4,
-     50.9
+     45.7,
+     50.8
     ]
    },
    "no_authority_rules": {
-    "cases": 430,
-    "mean_score": 81.3,
-    "decision_accuracy_pct": 69.5,
+    "cases": 489,
+    "mean_score": 81,
+    "decision_accuracy_pct": 69.1,
     "mean_evidence_points": 53.4,
     "invalid": 0,
     "engine_minus_baseline_ci95": [
-     16.4,
-     20.9
+     16.2,
+     20.5
     ]
    }
   },
@@ -105,5 +105,5 @@
    "value": "73"
   }
  ],
- "note": "Test packets were written and labelled by separate AI agents from the problem statement alone. They are ours, not the organiser's: the organiser's qualifying cases are hidden. Packets used while building: 430, mean 99.5. Held-out packets (never opened while building): 60, mean 95. Commit 008c898."
+ "note": "Test packets were written and labelled by separate AI agents from the problem statement alone. They are ours, not the organiser's: the organiser's qualifying cases are hidden. Packets used while building: 489, mean 99.5. Held-out packets (never opened while building): 60, mean 95. Commit 0713a5a."
 }
