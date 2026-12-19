@@ -4,7 +4,7 @@
 
 - Live: https://hk-klymb-ai-hackathon-202.fly.dev
 - API: `POST https://hk-klymb-ai-hackathon-202.fly.dev/api/context-war`
-- Deployed commit: <!--commit-->the live server reports its build commit at `/health`; the reader itself last changed in `5c33365`, and the numbers below were measured on `bb43eac`<!--/commit-->
+- Deployed commit: <!--commit-->the live server reports its build commit at `/health`; the reader itself last changed in `8908dda`, and the numbers below were measured on `8908dda`<!--/commit-->
 - Problem: Klymb Vibe Code Hackathon 2026, Problem 1 "Context War"
 
 ## Inputs and outputs
@@ -50,18 +50,18 @@ Scored with the brief's own case formula (40 for the decision; evidence = 120 x 
 <!--numbers-->
 | Set | Packets | Mean case score (of 100) | Decisions correct | Invalid responses |
 |---|---|---|---|---|
-| Held-out (never opened while building) | 60 | 94.1 | 91.7% | 0 |
-| Used while building | 339 | 99.5 | 100% | 0 |
+| Held-out (never opened while building) | 60 | 94.6 | 91.7% | 0 |
+| Used while building | 367 | 99.5 | 100% | 0 |
 
 Cheaper alternatives on the held-out set (engine minus alternative, bootstrap 95% interval):
 
 | Alternative | Mean case score | Engine minus it (95% CI) |
 |---|---|---|
-| Always answer insufficient_info, cite the policy | 30.1 | 56.2 to 71.5 |
-| Say eligible, cite records naming the student | 50.8 | 33.6 to 51 |
-| Same reader, authority rules off (drafts, corrections, messages treated alike) | 72.2 | 14.5 to 29.4 |
+| Always answer insufficient_info, cite the policy | 30.1 | 56.4 to 72.2 |
+| Say eligible, cite records naming the student | 50.8 | 34.2 to 51.5 |
+| Same reader, authority rules off (drafts, corrections, messages treated alike) | 72.7 | 14.5 to 29.4 |
 
-Measured on commit bb43eac at 2026-12-19T04:28:37.599Z.
+Measured on commit 8908dda at 2026-12-19T04:38:19.465Z.
 <!--/numbers-->
 
 The test packets are ours, not the organiser's: separate AI agents wrote and labelled them from the problem statement alone, before the engine ran (prompts in [PROMPTS.md](PROMPTS.md)). Sets in `tests/cases/` were used while building. Sets in `tests/heldout/` were never opened while building; set C started as held-out and became a building set after it had been measured twice (83.3, then 83.25).
