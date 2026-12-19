@@ -41,7 +41,9 @@ function mentions(doc: Doc, name: string): boolean {
   return false;
 }
 
-function dateValue(d: Doc): number | null {
+function dateValue(d0: Doc): number | null {
+  const noDob = (t: string) => t.replace(/\b(?:date of birth|d\.?o\.?b\.?|born(?: on)?)\s*[:=-]?\s*[^,;|\n]{0,24}/gi, " ");
+  const d = { ...d0, title: noDob(d0.title), text: noDob(d0.text), full: noDob(d0.full), meta: noDob(d0.meta ?? "") } as Doc;
   const s = (d.date ?? "") + " " + d.full;
   // the record's own date: its date field, then its title, then the first date in the text
   for (const part of [d.date ?? "", d.title, d.type + " " + d.meta, d.text]) { const pd = parseDate(part); if (pd != null) return pd; }
@@ -91,12 +93,12 @@ function isDraft(d: Doc): boolean {
   const head = (d.title + " " + d.type + " " + d.meta);
   const lead = d.text.slice(0, 110);
   // phrases that mention a draft only to replace it are final signals
-  const strip = (s: string) => s.replace(/\b(supersed\w*|replac\w*|overrid\w*|in place of|instead of)\b[^.;]{0,40}\bdraft\w*/gi, " FINAL ").replace(/\bnot (?:yet )?(?:final|approved|official)\b|\bnon-?final\b|\bpre-?final\b/gi, " DRAFTMARK ");
+  const strip = (s: string) => s.replace(/\b(supersed\w*|replac\w*|overrid\w*|in place of|instead of)\b[^.;]{0,40}\bdraft\w*/gi, " FINAL ").replace(/\bnot (?:yet )?(?:final|approved|official)\b|\bnon-?final\b|\bpre-?final\b|\b(?:final|approved)\s+nahi(?:n)?\b|\bfinal\b[^.]{0,30}\babhi baaki\b/gi, " DRAFTMARK ");
   const h = strip(head), l = strip(lead), all = strip(d.text);
   const DR = /\b(draft|proposed|tentative|provisional|preliminary|for (?:discussion|comments?|review|feedback)|under (?:review|discussion|consideration)|do not circulate|working copy|DRAFTMARK|outdated|obsolete|old version|previous version|earlier version|deprecated|archived|v0\.\d)\b/gi;
   const DRH = /\b(superseded|withdrawn|rescinded|cancelled|expired|no longer (?:valid|applies|applicable|in force))\b/gi;
   const FI = /\b(final|FINAL|approved|ratified|published|notified|in force|effective|official notice)\b/gi;
-  const ds = (h.match(DR)?.length ?? 0) * 2 + (h.match(DRH)?.length ?? 0) * 2 + (l.match(DR)?.length ?? 0) * 2 + (all.match(/\b(this (?:is a )?draft|has been (?:withdrawn|superseded|replaced)|is superseded|stands withdrawn)\b/gi)?.length ?? 0) * 2;
+  const ds = (h.match(DR)?.length ?? 0) * 2 + (h.match(DRH)?.length ?? 0) * 2 + (l.match(DR)?.length ?? 0) * 2 + ((all.match(/DRAFTMARK/g)?.length ?? 0) > 0 && !/DRAFTMARK/.test(l) ? 3 : 0) + (all.match(/\b(this (?:is a )?draft|has been (?:withdrawn|superseded|replaced)|is superseded|stands withdrawn)\b/gi)?.length ?? 0) * 2;
   const fs = (h.match(FI)?.length ?? 0) * 2 + (l.match(FI)?.length ?? 0) * 2;
   if (ds === 0) return false;
   return ds > fs || (ds === fs && DR.test(h));
@@ -345,7 +347,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   const unread: { docId: string; text: string }[] = [];
   for (const p of governing) for (const cl of splitClauses(p.text)) {
     if (!/\b(must|should|required|requirement|minimum|at least|not (?:be )?eligible|ineligible|only|mandatory|not allowed|cannot|shall)\b/i.test(cl)) continue;
-    if (!/\b(grade|percent|%|marks|course|subject|paper|exam|result|backlog|arrear|kt|attempt|cgpa|gpa|cpi|score|aggregate|throughout|gap|batch|branch|degree|attendance|offer|placed|suspen|debar|probation|disciplin|certif|intern|age|born|semester)\w*/i.test(cl)) continue;
+    if (!/\b(grade|percent|%|marks|course|subject|paper|exam|result|backlog|arrear|kt|attempt|cgpa|gpa|cpi|score|aggregate|throughout|gap|batch|branch|degree|attendance|offer|placed|suspen|debar|probation|disciplin|certif|intern|age|born|semester|passport|visa|verified by)\w*/i.test(cl)) continue;
     if (/\b(may apply|can apply|may appear|may sit|may register|are (?:also )?allowed|is (?:also )?allowed|permitted|also eligible|are welcome|not (?:a )?(?:criterion|requirement|considered|required))\b/i.test(cl)) continue;
     if (/\b(dress|attire|bring|carry|report(?:ing)?|venue|hall|time|closes?|deadline|ctc|salary|package|bond|location|interview|round|test date|register by|resume|photo|id card|laptop)\b/i.test(cl)) continue;
     if (criteriaFromPolicy({ ...p, title: "", text: cl } as Doc).length) continue;
@@ -530,7 +532,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
 
 function show(v: Fact["value"], attr?: Attr): string {
   if (v === "unknown") return "not stated";
-  if ((v as any) === "dob") return "date of birth on record";
+  if (typeof v === "string" && (v as string).startsWith("dob")) return "date of birth " + (v as string).slice(4) + " on record";
   if (Array.isArray(v)) return v.join(", ");
   if (typeof v === "boolean") {
     if (attr === "placed") return v ? "already placed" : "not placed";

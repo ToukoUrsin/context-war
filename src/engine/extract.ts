@@ -227,7 +227,7 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
       const attr: Attr = history ? "backlog_history" : "backlogs";
       const mt = c.match(/\b(?:more than|above|over|exceeding)\s+(\d+|one|two|three|four)\s+(?:active\s+|standing\s+|live\s+|pending\s+)?(?:backlogs?|arrears?|kts?)\b/i);
       if (mt && (NEG_ELIG.test(c) || /\bno (?:student|candidate)s?\b/i.test(c) || /\bmay (?:not )?(?:register|apply|sit)\b/i.test(c))) { add(attr, "<=", /^\d+$/.test(mt[1]) ? +mt[1] : WORDNUM[mt[1].toLowerCase()], c); continue; }
-      if (/\b(no|zero|nil|without|free of|clear of|not (?:have|carry) any|none)\b[^.,]{0,40}\b(backlogs?|arrears?|atkt|kt|back[- ]?papers?)/i.test(p) || /\b(backlogs?|arrears?)\b[^.]{0,25}\b(not (?:allowed|permitted|accepted)|disqualif\w*|must be (?:zero|nil|cleared|none)|should be (?:zero|nil|cleared|none)|: ?(?:0|nil|none|zero))\b/i.test(p) || /\ball (?:backlogs?|arrears?) (?:must|should) (?:be )?cleared\b/i.test(p) || /\bany (?:backlog|arrear)\b[^.]{0,40}\bdisqualif/i.test(c)) { add(attr, "<=", 0, c); continue; }
+      if (/\b(no|zero|nil|without|free of|clear of|not (?:have|carry) any|none)\b[^.,]{0,40}\b(backlogs?|arrears?|atkt|kt|back[- ]?papers?)/i.test(p) || /\b(?:koi\s+(?:bhi\s+)?)?(?:active\s+|live\s+)?(?:backlogs?|arrears?|kts?|atkts?)\b[^.,;]{0,25}\b(?:nahi|nahin|nai|na)\b(?:\s+(?:hona|hone|hon|chahiye))?/i.test(p) || /\b(backlogs?|arrears?)\b[^.]{0,25}\b(not (?:allowed|permitted|accepted)|disqualif\w*|must be (?:zero|nil|cleared|none)|should be (?:zero|nil|cleared|none)|: ?(?:0|nil|none|zero))\b/i.test(p) || /\ball (?:backlogs?|arrears?) (?:must|should) (?:be )?cleared\b/i.test(p) || /\bany (?:backlog|arrear)\b[^.]{0,40}\bdisqualif/i.test(c)) { add(attr, "<=", 0, c); continue; }
       if (/\b(with|having|carrying|who have|who has)\s+(?:any\s+)?(?:history of\s+)?(?:live|active|pending|standing|current|outstanding)?\s*(?:backlogs?|arrears?|kts?|atkts?)\b/i.test(p) && NEG_ELIG.test(c) && !/\d/.test(p.replace(/\b(?:kt|atkt)s?\b/gi, ""))) { add(attr, "<=", 0, c); continue; }
       const n = pickNum(p, 0, (x) => !x.pct && Number.isInteger(x.v) && x.v <= 20);
       if (n) { let op = comparatorFor(p, 0, "<="); if (NEG_ELIG.test(c) && HAS_OP.test(p)) op = invert(op); else if (op === ">=" || op === ">") op = "<="; add(attr, op, n.v, c); continue; }
@@ -293,7 +293,7 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
     }
     // age
     if (/\b(age|aged|older than|younger than|years? old|years? of age|born (?:on or )?(?:after|before))\b/i.test(c)) {
-      const born = c.match(/\bborn (on or )?after\s+([^.;,]+?\d{4})/i);
+      const born = c.match(/\bborn (on or )?after\s+(\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|[^.;,]+?\d{4})/i);
       if (born) { const d = parseDate(born[2]); if (d) { add("age", "<=", 0, c); const cr = out.find((x) => x.attr === "age")!; cr.minDob = born[1] ? d : d + 86400000; } }
       else {
         const n = pickNum(c, 0, (x) => x.v >= 15 && x.v <= 60 && Number.isInteger(x.v));
@@ -388,7 +388,7 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
       const voided = /\b(withdrawn|cancel+ed|void|null and void|withheld|invalid(?:ated)?|not valid|no longer valid|retracted|rescinded|annulled|on hold)\b/i.test(c) && !/\b(to|now|revised to|corrected to|should read|is)\s+\d/i.test(c);
       if (voided && (isCorrection || /\bofficial\b/i.test(c))) add("cgpa", "unknown", c);
       else if (pickN && pickN.v <= 4 && (/\/\s*4(?:\.0)?\b/.test(pickN.raw) || /\b(?:4-point|four-point|out of 4|4\.0 scale)\b/i.test(c))) { add("cgpa", pickN.v, c); const pf = out.find((x) => x.attr === "cgpa"); if (pf) (pf as any).scale4 = true; }
-      else if (pickN && pickN.v <= 10) { add("cgpa", pickN.v, c); if (/\bprovisional\b/i.test(c) || /\bprovisional\b/i.test(doc.title)) { const pf = out.find((x) => x.attr === "cgpa"); if (pf) (pf as any).provisional = true; } const sm = c.match(/\b(?:up to|upto|through|till|until|after|including|sem(?:ester)?s?\s*1\s*(?:-|to|\u2013))\s*(?:and including\s+)?(?:semester|sem)?\s*(\d)\b/i); const f = out.find((x) => x.attr === "cgpa"); if (f && sm) f.sem = +sm[1]; }
+      else if (pickN && pickN.v <= 10) { add("cgpa", pickN.v, c); if (/\bprovisional\b/i.test(c) || /\bprovisional\b/i.test(doc.title) || (/\bprovisional\b/i.test(doc.text.slice(0, 80)) && !/\bnot provisional\b/i.test(doc.text.slice(0, 80)))) { const pf = out.find((x) => x.attr === "cgpa"); if (pf) (pf as any).provisional = true; } const sm = c.match(/\b(?:up to|upto|through|till|until|after|including|sem(?:ester)?s?\s*1\s*(?:-|to|\u2013))\s*(?:and including\s+)?(?:semester|sem)?\s*(\d)\b/i); const f = out.find((x) => x.attr === "cgpa"); if (f && sm) f.sem = +sm[1]; }
       else if (pendingWord.test(c)) add("cgpa", "unknown", c);
     }
     // backlogs: active count and history (a cleared backlog is history, not active)
@@ -469,7 +469,7 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
       else if (/\b(withdrawn|revoked|rescinded|cancelled|declined)\b/i.test(c)) add("placed", false, c);
       else { const lpa = c.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?|l\.p\.a)/i) ?? text.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?|l\.p\.a)/i); out.filter((f) => f.attr === "placed").forEach(() => 0); add("placed", true, c); const f = out.find((x) => x.attr === "placed"); if (f && lpa) f.extra = parseFloat(lpa[1]); const cm = c.match(/\b(super[- ]dream|non-?dream|dream|regular|normal|mass|core)\b/i) ?? text.match(/\b(super[- ]dream|non-?dream|dream|regular|normal|mass|core)\b/i); if (f && cm) f.cat = cm[1].toLowerCase().replace(/[- ]/g, ""); }
     }
-    if (/\b(date of birth|d\.?o\.?b|born on|born)\b/i.test(c)) { const d = parseDate(c); if (d) { add("age", 0, c); const f = out.find((x) => x.attr === "age")!; f.dob = d; f.value = "dob" as any; } }
+    if (/\b(date of birth|d\.?o\.?b|born on|born)\b/i.test(c)) { const d = parseDate(c); if (d) { add("age", 0, c); const f = out.find((x) => x.attr === "age")!; f.dob = d; f.value = ("dob:" + new Date(d).toISOString().slice(0, 10)) as any; } else if (/\b(?:date of birth|d\.?o\.?b)\b\.?\s*[:=-]?\s*(?:--|\?|blank|not (?:recorded|available|verified|updated)|to be (?:updated|verified)|pending|awaited|unverified|under verification)/i.test(c)) add("age", "unknown", c); }
     else if (/\b(aged|age|years old)\b/i.test(c)) { const n = pickNum(c, c.search(/\bage/i), (x) => x.v >= 15 && x.v <= 60 && Number.isInteger(x.v)); if (n) add("age", n.v, c); }
     if (/\bsuspended from (?:all )?(?:academic and )?(?:placement|campus|recruitment)/i.test(c) && !/\b(lifted|revoked|ended|withdrawn)\b/i.test(c)) add("debarred", true, c);
     if (/\b(debar\w*|blacklist\w*|barred from (?:placements?|campus))\b/i.test(c)) add("debarred", /\b(?:not|never|no longer)\s+(?:been\s+)?(?:debarred|blacklisted)|\b(?:debarment|blacklisting|ban)\b[^.]{0,90}\b(?:lifted|revoked|withdrawn|cancelled|ended|expired|set aside)\b|\b(?:lifted|revoked|withdrawn|cancelled|set aside)\b[^.]{0,40}\b(?:debar\w*|blacklist\w*)|\bno (?:active |current |pending )?(?:debarment|disciplinary)\b/i.test(c) ? false : true, c);
@@ -490,6 +490,9 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
   }
   if (!out.some((f) => f.attr === "ug") && /\b(graduation|degree|ug|b\.?\s?com|b\.?\s?sc|bca|ba)\b[^.]{0,20}\b(marksheet|mark sheet|marks|result|percentage|aggregate)\b/i.test(doc.title)) { const ps = numbersIn(doc.text).filter((n) => n.pct && n.v <= 100); if (ps.length === 1) out.push({ attr: "ug", value: ps[0].v, docId: doc.id, text: doc.text }); }
   if (!out.some((f) => f.attr === "gap")) { const t = doc.title + ". " + doc.text; const py = t.match(/\b(?:12th|xii|class 12|puc|hsc|intermediate|higher secondary)\b[^.]{0,40}?\b(20[0-4]\d|19\d\d)\b/i); const ay = t.match(/\b(?:admission|admitted|joined|enrolled)\b[^;]{0,30}?\b(20[0-4]\d)\b/i) || t.match(/\b(20[0-4]\d)\b[^.;]{0,10}\b(?:admission|admitted|joined)\b/i); if (py && ay && +ay[1] >= +py[1]) out.push({ attr: "gap", value: +ay[1] - +py[1], docId: doc.id, text: t }); }
+  // a result withheld for the student: the CGPA and backlog position are not known
+  { const t = doc.title + ". " + doc.text; const lines = t.split(/\n/).filter((l) => /\b(?:RW|result withheld|withheld|result (?:kept )?(?:on hold|in abeyance)|result not declared)\b/.test(l) || /\bresult\s*(?:is\s*)?withheld\b/i.test(l));
+    for (const l of lines) { if (hints.skipClause && hints.skipClause(l)) continue; if (/\b(cgpa|cpi|sgpa)\b[^\n]{0,10}\d/i.test(l) || /\b(?:now|since|subsequently|later)\s+(?:declared|released|published)\b|\bdeclared\s*(?::\s*)?(?:pass|fail)/i.test(l) || /\b\d{1,2}\s+(?:active\s+|live\s+)?(?:backlogs?|arrears?|kts?)\b/i.test(l)) continue; for (const a of ["cgpa", "backlogs"] as Attr[]) { const i = out.findIndex((f) => f.attr === a); const f = { attr: a, value: "unknown" as const, docId: doc.id, text: l.trim() }; if (i < 0) out.push(f); else if (out[i].value !== "unknown" && out[i].docId === doc.id) out[i] = f; } break; } }
   // backlog lists: "ATKT: Sem IV - AoA (live); Sem V - CN (live)", "Courses pending clearance: MA2102", "Arrears: nil"
   if (!out.some((f) => f.attr === "backlogs" && f.value !== "unknown")) {
     const t = wordsToNumbers(doc.text);
@@ -497,7 +500,7 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
       const line = m[0];
       if (hints.skipClause && hints.skipClause(line)) continue;
       const v = m[2].trim();
-      if (/\b(await\w*|cannot|can't|to be (?:updated|declared|confirmed|known)|withheld|not (?:yet )?(?:received|declared|available|known|updated)|pending (?:result|declaration|verification)|under (?:review|verification)|tbd|tba|unknown)\b|^(?:--|\?|\u2014\s*\()/i.test(v)) break;
+      if (/\b(await\w*|cannot|can't|to be (?:updated|declared|confirmed|known)|withheld|not (?:yet )?(?:received|declared|available|known|updated)|pending (?:result|declaration|verification)|under (?:review|verification)|tbd|tba|unknown)\b|^(?:--|\?|\u2014\s*\()/i.test(v)) { const i = out.findIndex((f) => f.attr === "backlogs"); if (i < 0) out.push({ attr: "backlogs" as Attr, value: "unknown", docId: doc.id, text: line.trim() }); break; }
       let count: number | null = null, hist = 0;
       if (/^(?:nil|none|no|zero|0|-|\u2014|n\/?a)\b/i.test(v)) count = 0;
       else if (/^\d{1,2}\b(?![.\/:]\d)/.test(v)) count = parseInt(v, 10);
