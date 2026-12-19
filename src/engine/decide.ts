@@ -275,12 +275,13 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   // "the grade statement of X dated 22.07.2026 stands withdrawn": facts from that record become unknown
   for (const d of docs) {
     if (unofficial.has(d.id)) continue;
-    const m = d.text.match(/\b(?:statement|record|certificate|transcript|grade card|marksheet|mark sheet|extract|result)\b[^.]{0,80}?\bdated\s+([^.,;]+?\d{4})[^.]{0,60}?\b(?:stands |is |has been |are )?(withdrawn|cancelled|void|revoked|rescinded|annulled|suspended)\b/i);
+    const m = d.text.match(/\b(?:statement|record|certificate|transcript|grade card|marksheet|mark sheet|extract|result)\b[^;]{0,100}?\bdated\s+(\d{1,2}[./-]\d{1,2}[./-]\d{4}|\d{4}-\d{2}-\d{2}|[^,;]{3,25}?\d{4})[^;]{0,60}?\b(?:stands |is |has been |are )?(withdrawn|cancelled|void|revoked|rescinded|annulled|suspended)\b/i);
     if (!m || aboutTarget(d) === "other") continue;
     const wd = parseDate(m[1]); if (wd == null) continue;
     for (const f of facts) if (f.docId !== d.id && f.date === wd && !f.correction) { f.value = "unknown"; f.docId = d.id; f.correction = true; f.date = dateValue(d); }
   }
   const anyTarget = facts.some((f) => f.about === "target");
+  if (typeof process !== "undefined" && process.env?.CW_DEBUG) console.error(JSON.stringify(facts.map((f) => [f.docId, f.attr, f.value, f.correction, f.date, f.about])));
 
   const results: CriterionResult[] = [];
   const pickFacts = (attr: Attr) => {
