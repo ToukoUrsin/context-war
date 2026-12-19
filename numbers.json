@@ -1,14 +1,14 @@
 {
- "engine_commit": "06fa60e",
- "commit": "06fa60e",
- "measured_at": "2026-12-19T06:52:08.718Z",
+ "engine_commit": "02404d4",
+ "commit": "ea1cbe4",
+ "measured_at": "2026-12-19T07:04:16.150Z",
  "repo": "https://github.com/ToukoUrsin/context-war",
  "sets": {
   "dev": {
-   "cases": 1091,
-   "mean_score": 91,
-   "decision_accuracy_pct": 87.4,
-   "mean_evidence_points": 56,
+   "cases": 1211,
+   "mean_score": 91.6,
+   "decision_accuracy_pct": 87.9,
+   "mean_evidence_points": 56.4,
    "invalid": 0
   },
   "heldout": {
@@ -29,36 +29,36 @@
  "baselines": {
   "dev": {
    "always_insufficient": {
-    "cases": 1091,
-    "mean_score": 28.8,
-    "decision_accuracy_pct": 30.2,
-    "mean_evidence_points": 16.7,
+    "cases": 1211,
+    "mean_score": 28.2,
+    "decision_accuracy_pct": 30.5,
+    "mean_evidence_points": 16,
     "invalid": 0,
     "engine_minus_baseline_ci95": [
-     61.3,
-     63.8
+     61.6,
+     65
     ]
    },
    "keyword_grab": {
-    "cases": 1091,
-    "mean_score": 44.8,
-    "decision_accuracy_pct": 34.1,
-    "mean_evidence_points": 31.1,
+    "cases": 1211,
+    "mean_score": 45,
+    "decision_accuracy_pct": 34,
+    "mean_evidence_points": 31.4,
     "invalid": 7,
     "engine_minus_baseline_ci95": [
-     43.8,
-     47.3
+     45,
+     47.8
     ]
    },
    "no_authority_rules": {
-    "cases": 1091,
-    "mean_score": 78.3,
-    "decision_accuracy_pct": 67.1,
-    "mean_evidence_points": 51.5,
+    "cases": 1211,
+    "mean_score": 78.8,
+    "decision_accuracy_pct": 68.1,
+    "mean_evidence_points": 51.6,
     "invalid": 0,
     "engine_minus_baseline_ci95": [
      11.7,
-     14.6
+     13.4
     ]
    }
   },
@@ -87,13 +87,13 @@
    },
    "no_authority_rules": {
     "cases": 60,
-    "mean_score": 76.6,
-    "decision_accuracy_pct": 61.7,
-    "mean_evidence_points": 51.9,
+    "mean_score": 77.7,
+    "decision_accuracy_pct": 63.3,
+    "mean_evidence_points": 52.4,
     "invalid": 0,
     "engine_minus_baseline_ci95": [
-     14.8,
-     30.1
+     13.8,
+     28.6
     ]
    }
   },
@@ -148,5 +148,5 @@
    "value": "76.9"
   }
  ],
- "note": "Test packets were written and labelled by separate AI agents from the problem statement alone. They are ours, not the organiser's: the organiser's qualifying cases are hidden. Packets used while building: 1091, mean 91. Held-out packets (never opened; their totals were used to choose fixes): 60, mean 98.8. Final packets (written last, run once on reader 4c0faf2): 60, mean 95. Commit 06fa60e."
+ "note": "Test packets were written and labelled by separate AI agents from the problem statement alone. They are ours, not the organiser's: the organiser's qualifying cases are hidden. Packets used while building: 1211, mean 91.6. Held-out packets (never opened; their totals were used to choose fixes): 60, mean 98.8. Final packets (written last, run once on reader 4c0faf2): 60, mean 95. Commit ea1cbe4."
 }
