@@ -1,7 +1,7 @@
 {
- "engine_commit": "4bdb407",
- "commit": "7a4ffee",
- "measured_at": "2026-12-19T06:48:25.662Z",
+ "engine_commit": "06fa60e",
+ "commit": "06fa60e",
+ "measured_at": "2026-12-19T06:52:08.718Z",
  "repo": "https://github.com/ToukoUrsin/context-war",
  "sets": {
   "dev": {
@@ -148,5 +148,5 @@
    "value": "76.9"
   }
  ],
- "note": "Test packets were written and labelled by separate AI agents from the problem statement alone. They are ours, not the organiser's: the organiser's qualifying cases are hidden. Packets used while building: 1091, mean 91. Held-out packets (never opened; their totals were used to choose fixes): 60, mean 98.8. Final packets (written last, run once on reader 4c0faf2): 60, mean 95. Commit 7a4ffee."
+ "note": "Test packets were written and labelled by separate AI agents from the problem statement alone. They are ours, not the organiser's: the organiser's qualifying cases are hidden. Packets used while building: 1091, mean 91. Held-out packets (never opened; their totals were used to choose fixes): 60, mean 98.8. Final packets (written last, run once on reader 4c0faf2): 60, mean 95. Commit 06fa60e."
 }
