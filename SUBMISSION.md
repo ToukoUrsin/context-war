@@ -10,6 +10,6 @@ Measured with the brief's own case formula on 60 final packets that separate age
 
 Stress test (19 Dec): eight more pairs of packets from new writer agents told to be as unlike ours as they could (scans, CSV/JSON exports, legalese, multi-student prose, mixed languages). Each pair was run once before anyone opened it; a new reader went live only if it scored higher. First-contact scores: organiser-style packets 79 to 89, unusual formats 52 to 76 (README table). The API was hardened for a grader: malformed and huge bodies, 200 concurrent requests, an always-on machine.
 
-No language model at run time: a deterministic reader, so the same packet always gets the same answer in milliseconds.
+Since 19 Dec a model (gpt-6-luna, capped relay) reads the records into a structured form and the same rule code decides; on untouched test pairs it scored 84.9 vs 55.7 (odd formats) and 89.3 vs 76.3 (organiser style) against the pattern reader, which stays as the fallback on any model error or delay.
 
 Pre-built: nothing. All people and records are fictional. PROMPTS.md holds every prompt written for the build and the test-and-revise log.
