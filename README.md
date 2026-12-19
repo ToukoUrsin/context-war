@@ -98,7 +98,7 @@ All students, colleges, companies and records in the demo and in the test packet
 
 ## Limits
 
-- It reads English rule language with patterns, not a language model. A rule phrased in a way it has never seen is skipped, which usually ends in `insufficient_info` rather than a confident wrong answer.
+- It reads English rule language with patterns, not a language model. A policy sentence that looks like an academic rule but yields no check is shown as "Rule not read" and the answer becomes `insufficient_info`. A rule it reads the wrong way can still give a wrong answer: on the first untouched final sets (O and P) that happened in about a quarter of the decisions; on the second (Y and Z), after widening, in 8%.
 - The brief does not define the evidence set for `insufficient_info`; we cite the policy, what is proven, and the record(s) that leave the gap open.
 - Branch-specific thresholds inside one rule ("CSE 7.0, others 6.5") are read only in their common forms.
 

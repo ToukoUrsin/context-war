@@ -319,9 +319,26 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     const wd = parseDate(m[1]); if (wd == null) continue;
     for (const f of facts) if (f.docId !== d.id && f.date === wd && !f.correction) { f.value = "unknown"; f.docId = d.id; f.correction = true; f.date = dateValue(d); }
   }
+  for (const d of docs) {
+    if (unofficial.has(d.id)) continue;
+    for (const m of d.full.matchAll(/\b(?:record|statement|transcript|grade card|document|entry)\s+\(?([A-Za-z]{0,6}[-_ ]?\d{1,4})\)?[^.;]{0,60}?\b(?:is |stands |has been |are )?(withdrawn|cancelled|void|no longer valid|not valid|revoked|annulled)\b/gi)) {
+      const ref = docs.find((x) => x.id.toLowerCase() === m[1].toLowerCase() && x.id !== d.id);
+      if (ref) for (const f of facts) if (f.docId === ref.id && !f.correction) { f.value = "unknown"; f.docId = d.id; f.correction = true; f.date = dateValue(d); }
+    }
+  }
   const anyTarget = facts.some((f) => f.about === "target");
   if (typeof process !== "undefined" && process.env?.CW_DEBUG) console.error(JSON.stringify(facts.map((f) => [f.docId, f.attr, f.value, f.correction, f.date, f.about])));
 
+  // a rule-like sentence in the governing policy that the reader could not turn into a rule: say so instead of guessing
+  const unread: { docId: string; text: string }[] = [];
+  for (const p of governing) for (const cl of splitClauses(p.text)) {
+    if (!/\b(must|should|required|requirement|minimum|at least|not (?:be )?eligible|ineligible|only|mandatory|not allowed|cannot|shall)\b/i.test(cl)) continue;
+    if (!/\b(grade|percent|%|marks|course|subject|paper|exam|result|backlog|arrear|kt|attempt|cgpa|gpa|cpi|score|aggregate|throughout|gap|batch|branch|degree|attendance|offer|placed|suspen|debar|probation|disciplin|certif|intern|age|born|semester)\w*/i.test(cl)) continue;
+    if (/\b(may apply|can apply|may appear|may sit|may register|are (?:also )?allowed|is (?:also )?allowed|permitted|also eligible|are welcome|not (?:a )?(?:criterion|requirement|considered|required))\b/i.test(cl)) continue;
+    if (/\b(dress|attire|bring|carry|report(?:ing)?|venue|hall|time|closes?|deadline|ctc|salary|package|bond|location|interview|round|test date|register by|resume|photo|id card|laptop)\b/i.test(cl)) continue;
+    if (criteriaFromPolicy({ ...p, title: "", text: cl } as Doc).length) continue;
+    unread.push({ docId: p.id, text: cl });
+  }
   // an institutional order debarring the student from placements disqualifies even when the drive notice is silent
   if (!criteria.has("debarred") && governing.length) { const df = facts.find((f) => f.attr === "debarred" && f.value === true && f.about === "target" && !f.correction); if (df && !facts.some((f) => f.attr === "debarred" && f.value === false && f.about === "target" && (f.date ?? 0) >= (df.date ?? 0) && f.docId !== df.docId)) criteria.set("debarred", { attr: "debarred", op: "false", value: false, text: "institutional debarment order", docId: governing[governing.length - 1].id }); }
   const results: CriterionResult[] = [];
@@ -433,6 +450,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   }
 
   const notEligibilityQ = !!q && /\b(time|timing|venue|when|where|salary|ctc|package|location|bond|schedule|hall|room|date of the|dress code|documents? to bring)\b/i.test(q) && !/\b(eligib\w*|qualif\w*|criteria|allowed to|can \w+ (?:apply|sit|attend|register|appear))\b/i.test(q);
+  for (const u of unread.slice(0, 2)) results.push({ attr: "subject" as Attr, label: "Rule not read", rule: "Rule: \"" + u.text.slice(0, 90) + (u.text.length > 90 ? "…" : "") + "\"", policyId: u.docId, status: "missing", factIds: [], note: "Context War could not turn this sentence into a check, so it does not claim the rule is met." });
   let decision: Result["decision"];
   let evidence: string[] = [];
   const failed = results.filter((r) => r.status === "failed");
