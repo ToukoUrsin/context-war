@@ -65,14 +65,19 @@ Cheaper alternatives on the final set (engine minus alternative, bootstrap 95% i
 Measured on commit 39e6fb3 at 2026-12-19T05:20:59.699Z.
 <!--/numbers-->
 
-The test packets are ours, not the organiser's: separate AI agents wrote and labelled them from the problem statement alone, before the engine ran (prompts in [PROMPTS.md](PROMPTS.md)). Sets in `tests/cases/` were used while building. Sets in `tests/heldout/` were never opened while building; set C started as held-out and became a building set after it had been measured twice (83.3, then 83.25).
+The test packets are ours, not the organiser's: separate AI agents wrote and labelled them from the problem statement alone, each set committed before the reader first ran on it (prompts in [PROMPTS.md](PROMPTS.md)). Three tiers, from most to least trustworthy:
+
+- **Final** sets are written last and run once; the number is frozen in [`final.json`](final.json) with the reader commit it was measured on. Sets O and P were the first final pair (82.7 on reader 154eaa9); they were opened afterwards and are now building sets. A new final pair (Y and Z, in `tests/final/`) is run once at the end of the build.
+- **Held-out** sets (`tests/heldout/`, F and G) were never opened case by case, but their totals were read while choosing between fixes, so they are a validation number and read optimistic.
+- **Building** sets (`tests/cases/`) were read case by case while building, including every packet that judge and stranger agents found failing on the live URL.
 
 Reproduce:
 
 ```bash
 bun tests/numbers.ts                       # all sets + baselines -> numbers.json
 bun tests/run.ts                           # dev sets, prints every case below 100
-bun tests/run.ts --url https://hk-klymb-ai-hackathon-202.fly.dev tests/heldout/set-c.jsonl   # same, against the live API
+bun tests/run.ts --url https://hk-klymb-ai-hackathon-202.fly.dev tests/cases/set-a.jsonl   # same, against the live API
+FINAL=1 bun tests/numbers.ts               # runs the final sets (once) and freezes final.json
 ```
 
 ## Architecture
