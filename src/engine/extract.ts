@@ -235,7 +235,7 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
       const hup = c.match(/\bhistory of (?:backlogs?|arrears?|kts?)\b[^.;]{0,20}\b(?:permitted|allowed|accepted)\s+(?:up ?to|upto|maximum(?: of)?|max\.?)\s*(\d+|one|two|three|four)\b/i);
       if (hup && /history of/i.test(p)) { add("backlog_history", "<=", /^\d+$/.test(hup[1]) ? +hup[1] : WORDNUM[hup[1].toLowerCase()], c); continue; }
       if (HP.test(p)) { p = p.replace(HP, " "); if (!RX.backlog.test(p)) continue; }
-      const history = (RX.backlogHistory.test(p) || /\b(ever|even if (?:since )?cleared|at any (?:time|point)|in the past|including cleared|cleared or not)\b/i.test(c)) && !/\b(active|current|live|pending|standing|outstanding|uncleared)\b/i.test(p);
+      const history = (RX.backlogHistory.test(p) || /\b(ever|even if (?:since )?cleared|at any (?:time|point)|in the past|including cleared|cleared or not|over the (?:whole|entire) (?:programme|program|course|degree)|during the (?:whole |entire )?(?:programme|program|course|degree)|in total|altogether)\b/i.test(c) || /\bhad\b[^.;]{0,20}\b(?:backlogs?|arrears?)\b/i.test(p)) && !/\b(active|current|live|pending|standing|outstanding|uncleared)\b/i.test(p);
       const attr: Attr = history ? "backlog_history" : "backlogs";
       const mt = c.match(/\b(?:more than|above|over|exceeding)\s+(\d+|one|two|three|four)\s+(?:active\s+|standing\s+|live\s+|pending\s+)?(?:backlogs?|arrears?|kts?)\b/i);
       if (mt && (NEG_ELIG.test(c) || /\bno (?:student|candidate)s?\b/i.test(c) || /\bmay (?:not )?(?:register|apply|sit)\b/i.test(c))) { add(attr, "<=", /^\d+$/.test(mt[1]) ? +mt[1] : WORDNUM[mt[1].toLowerCase()], c); continue; }
@@ -247,6 +247,7 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
       const w = p.match(/\b(one|two|three|four|five)\b/i);
       if (w && REQ_RX.test(c)) { let op = comparatorFor(p, 0, "<="); if (op === ">=" || op === ">") op = "<="; add(attr, op, WORDNUM[w[1].toLowerCase()], c); }
     }
+    if (RX.backlog.test(c) && /\bnone\s+(?:may|shall|should|can|must)\s+(?:be|remain)\s+(?:pending|active|live|outstanding|uncleared)\b/i.test(c)) add("backlogs", "<=", 0, c);
     if (/\b(?:cleared|passed)\s+all\s+(?:the\s+)?(?:subjects|papers|courses|exams?)\s+in\s+(?:the\s+|their\s+)?first attempt\b|\bwithout any (?:re-?appear|arrear|backlog)s?\b[^.]{0,20}\b(?:ever|history)\b/i.test(c)) add("backlog_history", "<=", 0, c);
     if (/\b(?:must have |should have |having )?cleared (?:every|all) (?:the )?(?:courses?|subjects?|papers?)\b(?! in the first attempt)/i.test(c) && !/first attempt/i.test(c) && !out.some((x) => x.attr === "backlogs")) add("backlogs", "<=", 0, c);
     // batch / graduation year
@@ -324,7 +325,7 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
     } }
     // gap
     if (RX.gap.test(c) || /\bgap\b/i.test(c) && /\b(year|years)\b/i.test(c) && REQ_RX.test(c)) { const gp = parts.find((p) => /\bgap\b/i.test(p)) ?? c; const zero = /\b(no|zero|nil|without)\b[^.]{0,25}gap/i.test(gp) && !/\b(?:no|not) more than\b/i.test(gp) && !NEG_ELIG.test(gp); const gm = gp.match(/\b(\d{1,2})\s*months?\b/i); const n = gm ? { v: +(+gm[1] / 12).toFixed(3), i: 0, raw: gm[0], pct: false } as any : pickNum(gp, 0, (x) => x.v <= 10); if (zero && !gm) add("gap", "<=", 0, c); else if (n) { let op = comparatorFor(gp, 0, "<="); if (NEG_ELIG.test(gp)) op = invert(op); add("gap", op, n.v, c); } else if (NEG_ELIG.test(gp)) add("gap", "<=", 0, c); }
-    if (RX.disciplinary.test(c) && (REQ_RX.test(c) || /\bno\b/i.test(c))) add("disciplinary", "false", false, c);
+    if (RX.disciplinary.test(c) && (REQ_RX.test(c) || /\bno\b/i.test(c))) { add("disciplinary", "false", false, c); if (/\b(clearance|certificate|noc|no objection|confirming|confirmation|certif\w+ by|issued by)\b/i.test(c)) { const cr = out.find((x) => x.attr === "disciplinary"); if (cr) cr.soft = false; } }
     if (RX.dues.test(c) && (REQ_RX.test(c) || /\bno\b/i.test(c))) add("dues", "false", false, c);
     if (RX.registered.test(c) && REQ_RX.test(c)) add("registered", "true", true, c);
   }
@@ -424,6 +425,7 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
         const m3 = c.match(/\b(?:active |current |standing |pending )?(?:backlogs?|arrears?|kts?)\b[^:;]{0,70}:\s*(\d{1,2})\b(?!\s*(?:\.|\/|:)\d)/i);
         const m = m1 || m2 || m3;
         if (m) { const w = m[1].toLowerCase(); count = /^\d+$/.test(w) ? +w : WORDNUM[w] ?? null; }
+        else if (/\b(?:students?|candidates?)\s+(?:with|having|carrying)\s+(?:active|pending|live|standing|uncleared|current)\s+(?:backlogs?|arrears?|kts?)\b/i.test(c) && /[A-Z][a-z]+\s+[A-Z][a-z]+|\d{2}[A-Z]{2}/.test(c.replace(/^[^:]*:/, ""))) count = 1;
         else if (/\b(has|have|having|with|carries|carrying|had)\b[^.]{0,25}\b(?:an? )?(?:active |pending |current )?(backlog|arrear)\b/i.test(c)) count = 1;
         else if (/\b(pending|active|outstanding|uncleared)\b[^.]{0,15}\b(backlog|arrear)s?\b\s+in\b/i.test(c)) count = 1;
         else if (/\b(backlog|arrear|atkt|kt)s?\b\s+in\b/i.test(c)) count = 1;

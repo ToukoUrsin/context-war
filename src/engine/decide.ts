@@ -26,7 +26,7 @@ function personTokens(q: string): string[] {
 }
 function rollNumbers(s: string): string[] {
   // roll / registration numbers (21CS031, SIT23CS014, MCA25-031, 2022B0417, 21-0417); course codes like EC302 or CS3602 are not rolls
-  const out = [...s.matchAll(/\b([A-Z]{2,6}\/\d{2}\/[A-Z]{2,4}\/\d{2,4}|[A-Z]{2,6}\/\d{2}\/\d{3,5}|(?:[A-Z]{2,4}-?)?\d{2}[A-Z]{2,4}-?\d{2,4}|\d{4}[A-Z]{1,4}\d{2,4}|\d{2}-\d{3,5}|[A-Z]\d{6,9}|[A-Z]{2,4}\d{2}-\d{3})\b/gi)].map((m) => m[1].toUpperCase());
+  const out = [...s.matchAll(/\b([A-Z]{2,6}\/\d{2,4}\/[A-Z]{2,4}\/\d{2,4}|[A-Z]{2,6}\/\d{2}\/\d{3,5}|(?:[A-Z]{2,4}-?)?\d{2}[A-Z]{2,4}-?\d{2,4}|\d{4}[A-Z]{1,4}\d{2,4}|\d{2}-\d{3,5}|[A-Z]\d{6,9}|[A-Z]{2,4}\d{2}-\d{3})\b/gi)].map((m) => m[1].toUpperCase());
   for (const m of s.matchAll(/\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s*\(([A-Z0-9][A-Z0-9-]{3,})\)/g)) if (/\d/.test(m[1]) && /[A-Z]/.test(m[1])) out.push(m[1].toUpperCase());
   for (const m of s.matchAll(/\b(?:roll|reg(?:istration)?|enrol(?:l)?ment|usn)\b\.?\s*(?:no\b\.?|number\b|#)?\s*[:#-]?\s*(?=[A-Z0-9-]*\d)([A-Z0-9][A-Z0-9-]{3,})\b/gi)) out.push(m[1].toUpperCase());
   return [...new Set(out)];
@@ -72,6 +72,8 @@ function isUnofficial(d: Doc): boolean {
   if (/@(?:gmail|yahoo|outlook|hotmail|rediffmail|icloud|proton)\.|\bpersonal (?:email|gmail|account|phone)\b|\b(?:sent|forwarded|posted|written|shared) by (?:the )?(?:student|candidate|applicant|[A-Z][a-z]+ [A-Z][a-z]+)\b(?![^.]{0,30}\b(?:office|cell|registrar|section)\b)/.test(d.full)) return true;
   if (/^\W*(?:message|email|e-mail|mail|chat|note|letter|whatsapp|sms)\s+(?:from|by)\s+(?!(?:the\s+)?(?:registrar|exam|placement|training|accounts|academic|controller|dean|principal|tpo|t\s?&\s?p|tnp|coe|office|hod|head)\b)/i.test(d.title || body)) return true;
   if (UNOFFICIAL.test(head)) return true;
+  // a self-declared form or an unissued working draft is not an official record
+  if (/\b(self[- ]?declared|declared by the student|submitted by the student|entered by the student|not issued by|unissued|not valid for any purpose|for internal checking|working sheet|draft transcript)\b/i.test(d.title + " " + body.slice(0, 160))) return true;
   if (/^\W*[A-Z][a-z]+(?: [A-Z][a-z]+)?(?:'s)?\s+(?:email|e-mail|mail|message|whatsapp|chat|sms|letter|note|request|appeal)\b/i.test(d.title || body) && !OFFICE.test((d.title || body).slice(0, 60).split(/\s+to\s+/i)[0])) return true;
   if (/^[A-Z][a-z]+(?: [A-Z][a-z]+)? to (?:the )?[a-z]/.test(d.title) && !/^(Addendum|Amendment|Correction|Corrigendum|Update|Notice|Reply|Response|Circular|Changes?|Revision|Appendix|Annexure|Supplement|Erratum|Errata|Modification|Clarification|Extension|Change)\b/i.test(d.title) && !OFFICE.test(head)) return true;           // "Meghna to coordinator"
   if (/^[A-Z][a-z]+(?: [A-Z][a-z]+)?\s*:\s/.test(body) && !OFFICE.test(head + " " + body.slice(0, 40)) && /(\bI\b|\bme\b|\bmy\b|\byou\b|\bbro\b|\byaar\b|\?|!|\blol\b|\bhai\b|\bna\b)/.test(body.slice(0, 120)) && !POLICY_HINT.test(head)) return true; // chat speaker label
@@ -117,6 +119,8 @@ function policyScore(d: Doc): number {
   s += Math.min(crit * 2, 4);
   if (/\b(students?|candidates?|applicants?)\b[^.]{0,40}\b(must|should|need|required|eligible|allowed|with)\b/i.test(d.text)) s += 2;
   if (/\b(minimum|at least|cut-?off|or above|or higher|and above|or more|not below|no more than|at most|maximum|required|must|only)\b|&\s*above\b/i.test(d.text) || /\d\s*\+/.test(d.text) || /(?:>=|<=|\u2265|\u2264)\s*\d|\bmin(?:imum)?\.?\s+[a-z ]{0,20}:\s*\d|\bnot allowed\b/i.test(d.text)) s += 2;
+  // a list of registrations, attendance or offers is a record, not a rule
+  if (/\b(registrations? received|registered students|portal export|list of (?:registered )?students|attendance (?:list|record|sheet)|offer (?:register|list)|acceptance list|no-?show list)\b/i.test(d.title + " " + d.text.slice(0, 80))) s -= 5;
   // looks like a student's record rather than a rule
   if (/\b(roll|reg(?:istration)?\.? no|enrol(?:l)?ment|usn)\b|\b\d{2}[A-Z]{2,4}\d{2,4}\b/i.test(d.full)) s -= 4;
   if (/\b(has|had|scored|obtained|secured|holds|got|achieved)\b[^.]{0,30}\b(cgpa|gpa|backlogs?|attendance|marks|offer)/i.test(d.text) && !/\b(a|any|every|each|no) (?:student|candidate)s?\b|\b(?:students|candidates) who\b|\bwho has\b/i.test(d.text)) s -= 3;
@@ -440,7 +444,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     if (pf.status === "ok" && attr === "cgpa" && (cr as any).altPct != null && evaluate(cr, pf.facts[0].value, pf.facts[0].extra) === false) { const ug = pickFacts("ug"); if (ug.status === "ok" && typeof ug.facts[0].value === "number" && (ug.facts[0].value as number) >= (cr as any).altPct - 1e-9) { results.push({ ...base, rule: rule + " (or " + (cr as any).altPct + "%)", status: "met", value: ug.facts[0].value + "%", factIds: [ug.facts[0].docId], note: "Met through the percentage alternative." }); continue; } if (ug.status !== "ok") { results.push({ ...base, rule: rule + " (or " + (cr as any).altPct + "%)", status: "missing", value: pf.facts[0].value + " (percentage alternative not on record)", factIds: [pf.facts[0].docId], note: "The CGPA route fails but the percentage route cannot be checked." }); continue; } }
     if (pf.status === "missing" && attr === "cgpa" && (cr as any).altPct != null) { const ug = pickFacts("ug"); if (ug.status === "ok" && typeof ug.facts[0].value === "number") { const ok = (ug.facts[0].value as number) >= (cr as any).altPct - 1e-9; results.push({ ...base, rule: rule + " (or " + (cr as any).altPct + "%)", status: ok ? "met" : "failed", value: ug.facts[0].value + "%", factIds: [ug.facts[0].docId], note: "Met through the percentage alternative." }); continue; } }
     if (pf.status === "missing" && attr === "ug") { const conv = cr.conv ?? criteriaFromPolicyConv.get(cr.docId) ?? convDoc?.conv; const convFrom = cr.conv || criteriaFromPolicyConv.get(cr.docId) ? null : convDoc?.id; const cg = pickFacts("cgpa"); if (conv && cg.status === "ok" && typeof cg.facts[0].value === "number") { const pct = +(((cg.facts[0].value as number) - conv[0]) * conv[1]).toFixed(2); const ok = evaluate(cr, pct); results.push({ ...base, status: ok ? "met" : "failed", value: pct + "% (from CGPA " + cg.facts[0].value + " by the stated formula)", factIds: [...(convFrom ? [convFrom] : []), cg.facts[0].docId], note: "" }); continue; } }
-    if (pf.status === "missing" && (SOFT.has(attr) && !(attr === "batch" && cr.soft === false) || cr.soft === true)) { results.push({ ...base, status: "met", value: "no record says otherwise", factIds: [], note: "Nothing in the packet shows this rule is broken." }); continue; }
+    if (pf.status === "missing" && (SOFT.has(attr) && cr.soft !== false || cr.soft === true)) { results.push({ ...base, status: "met", value: "no record says otherwise", factIds: [], note: "Nothing in the packet shows this rule is broken." }); continue; }
     if (pf.status === "missing") {
       // cite the record that comes closest (a CGPA where a percentage is asked, an SGPA where a CGPA is asked)
       let near: string[] = [];
