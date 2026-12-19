@@ -27,9 +27,9 @@ export function splitClauses(text: string): string[] {
 }
 
 // ---------- attributes ----------
-export type Attr = "special" | "subject" | "cert" | "age" | "debarred" | "internship" | "degree" | "lateral" | "ug" | "cgpa" | "backlogs" | "backlog_history" | "attendance" | "tenth" | "twelfth" | "diploma" | "batch" | "branch" | "placed" | "gap" | "disciplinary" | "dues" | "registered";
+export type Attr = "yeardown" | "special" | "subject" | "cert" | "age" | "debarred" | "internship" | "degree" | "lateral" | "ug" | "cgpa" | "backlogs" | "backlog_history" | "attendance" | "tenth" | "twelfth" | "diploma" | "batch" | "branch" | "placed" | "gap" | "disciplinary" | "dues" | "registered";
 export const ATTR_LABEL: Record<Attr, string> = {
-  special: "Specialisation", subject: "Subject marks", cert: "Required certification", age: "Age", debarred: "Not debarred from placements", internship: "Verified internship", degree: "Degree programme", lateral: "Not a lateral-entry student",
+  yeardown: "No year down or detention", special: "Specialisation", subject: "Subject marks", cert: "Required certification", age: "Age", debarred: "Not debarred from placements", internship: "Verified internship", degree: "Degree programme", lateral: "Not a lateral-entry student",
   ug: "Degree aggregate",
   cgpa: "CGPA", backlogs: "Active backlogs", backlog_history: "Backlog history", attendance: "Attendance", tenth: "Class 10 marks", twelfth: "Class 12 marks", diploma: "Diploma marks",
   batch: "Graduating batch", branch: "Branch", placed: "Not already placed", gap: "Education gap", disciplinary: "No disciplinary action", dues: "No pending dues", registered: "Registered for placements",
@@ -144,7 +144,7 @@ function splitParts(clause: string): string[] {
 }
 const NEG_ELIG = /\b(not eligible|ineligible|not be eligible|disqualif\w*|barred|cannot (?:apply|register|sit|participate)|will not be (?:considered|allowed|shortlisted)|not (?:be )?(?:allowed|permitted|considered)|are excluded|is excluded|rejected)\b/i;
 function invert(op: Op): Op { return ({ ">=": "<", ">": "<=", "<=": ">", "<": ">=" } as Record<string, Op>)[op] ?? op; }
-const HAS_OP = /(at least|minimum|\bmin\b|not (?:be )?(?:less|lower) than|no less than|not below|below|above|more than|less than|or (?:above|more|higher|better)|and above|>=|<=|>|<|cut-?off|at most|maximum|\bmax\b|no more than|not more than|up to|upto)/i;
+const HAS_OP = /(greater than|strictly|at least|minimum|\bmin\b|not (?:be )?(?:less|lower) than|no less than|not below|below|above|more than|less than|or (?:above|more|higher|better)|and above|>=|<=|>|<|cut-?off|at most|maximum|\bmax\b|no more than|not more than|up to|upto)/i;
 
 export function criteriaFromPolicy(doc: Doc): Criterion[] {
   const out: Criterion[] = [];
@@ -194,7 +194,8 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
     { const sm = RX.attendance.test(c) && c.match(/\b(?:semester|sem)\s*([IVX]{1,4}|\d{1,2})\b/i); const cr = out.find((x) => x.attr === "attendance"); if (sm && cr && cr.text === c) (cr as any).sem = romanOrInt(sm[1]); }
     const pctOk = (n: Num) => (n.pct || n.v > 10) && n.v <= 100;
     const orDiploma = /\b(or|\/)\s*diploma\b/i.test(c);
-    // "60% or 6.5 CGPA in degree": the CGPA rule is the same requirement, so no separate percentage rule
+    // "60% or 6.5 CGPA in degree": one requirement with two ways to meet it
+    { const om = c.match(/\b(\d+(?:\.\d+)?)\s*%\s*(?:aggregate\s*|marks\s*)?(?:or|\/)\s*(?:a\s+)?(?:cgpa\s*(?:of\s*)?)?\d+(?:\.\d+)?\s*(?:cgpa|cgpi)?\b/i) || c.match(/\bcgpa\b[^.;]{0,20}\d+(?:\.\d+)?\s*(?:or|\/)\s*(\d+(?:\.\d+)?)\s*%/i); const cr = out.find((x) => x.attr === "cgpa"); if (om && cr) (cr as any).altPct = parseFloat(om[1]); }
     if (!/\b\d+(?:\.\d+)?\s*%\s*(?:aggregate\s*|marks\s*)?(?:or|\/)\s*(?:a\s+)?(?:cgpa\s*(?:of\s*)?)?\d+(?:\.\d+)?\s*(?:cgpa|cgpi)?\b/i.test(c) && !/\bcgpa\b[^.;]{0,20}\d+(?:\.\d+)?\s*(?:or|\/)\s*\d+(?:\.\d+)?\s*%/i.test(c)) numericAttr("ug", RX.ug, pctOk, ">=");
     numericAttr("tenth", RX.tenth, pctOk, ">=");
     numericAttr("twelfth", RX.twelfth, pctOk, ">=");
@@ -203,6 +204,8 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
     for (let p of parts) {
       const mb = p.match(RX.backlog); if (!mb) continue;
       const HP = /\(?\s*(?:\bhistory of (?:backlogs?|arrears?|kts?)\b[^.;)]{0,20}\b(?:is |are )?(?:permitted|allowed|accepted|not considered|no bar|fine)\b|\b(?:permitted|allowed)\b[^.;)]{0,10}\bhistory of (?:backlogs?|arrears?|kts?))\s*\)?/i;
+      const hup = c.match(/\bhistory of (?:backlogs?|arrears?|kts?)\b[^.;]{0,20}\b(?:permitted|allowed|accepted)\s+(?:up ?to|upto|maximum(?: of)?|max\.?)\s*(\d+|one|two|three|four)\b/i);
+      if (hup && /history of/i.test(p)) { add("backlog_history", "<=", /^\d+$/.test(hup[1]) ? +hup[1] : WORDNUM[hup[1].toLowerCase()], c); continue; }
       if (HP.test(p)) { p = p.replace(HP, " "); if (!RX.backlog.test(p)) continue; }
       const history = (RX.backlogHistory.test(p) || /\b(ever|even if (?:since )?cleared|at any (?:time|point)|in the past|including cleared|cleared or not)\b/i.test(c)) && !/\b(active|current|live|pending|standing|outstanding|uncleared)\b/i.test(p);
       const attr: Attr = history ? "backlog_history" : "backlogs";
@@ -259,6 +262,7 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
     }
     { const f = c.match(/percentage(?:\s+equivalent)?\s*=\s*\(?\s*(?:cgpa|cgpi|gpa)\s*[-\u2212]\s*(\d+(?:\.\d+)?)\s*\)?\s*[x\u00d7*]\s*(\d+(?:\.\d+)?)/i) || c.match(/percentage(?:\s+equivalent)?\s*=\s*(?:cgpa|cgpi|gpa)\s*[x\u00d7*]\s*(\d+(?:\.\d+)?)/i); if (f) { const cr = out.find((x) => x.attr === "ug"); const conv: [number, number] = f.length === 3 ? [parseFloat(f[1]), parseFloat(f[2])] : [0, parseFloat(f[1])]; if (cr) cr.conv = conv; else (out as any)._conv = conv; } }
     { const sp = c.match(/\bspeciali[sz]ation\s+(?:in\s+)?((?:[A-Z][A-Za-z&]*\s*(?:,|or|and|\/)?\s*){1,6})(?:\s+only|[.;]|$)/); if (sp) { const list = sp[1].split(/\s*(?:,|\bor\b|\band\b|\/)\s*/).map((s) => s.trim().toLowerCase()).filter(Boolean); if (list.length) add("special", "in", list, c); } }
+    if (/\b(year[- ]?down|year[- ]?drop|year[- ]?back|detained|detention)\b/i.test(c) && (/\bno\b/i.test(c) || NEG_ELIG.test(c) || REQ_RX.test(c))) add("yeardown", "false", false, c);
     // marks in a named subject ("at least 60 out of 100 in Digital Electronics (EC302)")
     {
       const sm = c.match(/\b(?:at least|minimum(?: of)?|not less than)\s+(\d+(?:\.\d+)?)\s*(?:%|percent|out of 100|\/100|marks)?\s+(?:marks\s+)?in\s+(?:the\s+)?([A-Z][A-Za-z&-]*(?:\s+(?:and\s+|&\s+|of\s+)?[A-Z][A-Za-z&-]*){0,5})(?:\s*\(([A-Z]{2,4}\s?-?\d{3,4})\))?/);
@@ -337,6 +341,7 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
       if (hit) continue;
     }
     { const sp = c.match(/\bspeciali[sz](?:ation|ing|es)\s*(?:[:=-]|in|is)?\s*([A-Z][A-Za-z&]*(?:\s+[A-Z][A-Za-z&]*){0,3})/); if (sp) add("special", [sp[1].trim().toLowerCase()], c); }
+    if (/\b(year[- ]?down|year[- ]?drop|year[- ]?back|detained|detention)\b/i.test(c)) add("yeardown", /\b(no|never|without|nil|none)\b[^.]{0,15}\b(year[- ]?down|year[- ]?drop|year[- ]?back|detain|detention)/i.test(c) ? false : true, c);
     for (const s of hints.subjects) {
       const nm = c.toLowerCase().indexOf(s.name.toLowerCase()); const cd = s.code ? c.replace(/\s|-/g, "").toUpperCase().indexOf(s.code.toUpperCase()) : -1;
       if (nm < 0 && cd < 0) continue;
@@ -382,7 +387,7 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
       else if (zero) count = 0;
       else {
         const m1 = c.match(/(?<!\b(?:sem(?:ester)?|year|yr|part)\.?\s*)\b(\d{1,2}|one|two|three|four|five|six|a|an|single)\s+(?:active\s+|current\s+|pending\s+|live\s+|standing\s+|outstanding\s+|uncleared\s+)?(?:backlogs?|arrears?|kts?|back[- ]?papers?|atkts?)\b/i);
-        const m2 = c.match(/\b(?:backlogs?|arrears?|kts?|atkts?)\b\s*(?:\([^)]*\))?\s*(?:[:=-]|count|status|is|are|stands at|of)?\s*(\d{1,2}|one|two|three|four|five)\b/i);
+        const m2 = c.match(/\b(?:backlogs?|arrears?|kts?|atkts?)\b\s*(?:\([^)]*\))?\s*(?:[:=-]|count|status|is|are|stands at|of|now|is now|are now|now at|revised to|increased to)?\s*(\d{1,2}|one|two|three|four|five)\b/i);
         const m = m1 || m2;
         if (m) { const w = m[1].toLowerCase(); count = /^\d+$/.test(w) ? +w : WORDNUM[w] ?? null; }
         else if (/\b(has|have|having|with|carries|carrying|had)\b[^.]{0,25}\b(?:an? )?(?:active |pending |current )?(backlog|arrear)\b/i.test(c)) count = 1;
@@ -390,7 +395,7 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
         else if (/\b(backlog|arrear|atkt|kt)s?\b\s+in\b/i.test(c)) count = 1;
         else if (/\b(?:atkt|kt|backlog|arrear)s?\b\s*(?:status\s*:?\s*)?(?:pending|outstanding|not cleared|uncleared)\b/i.test(c) || /\b(?:atkt|kt|backlog|arrear)s?\b[^.]{0,80}\bnot (?:yet )?cleared\b/i.test(c)) { const k = c.match(/\b(\d{1,2})\s+(?:subjects?|papers?|courses?)\b/i); count = k ? +k[1] : 1; }
         else if (/\b(?:atkt|kt|backlog|arrear)s?\b[^.]{0,80}\b(\d{1,2})\s+(?:subjects?|papers?|courses?)\b[^.]{0,30}\bpending\b/i.test(c)) { count = +c.match(/\b(\d{1,2})\s+(?:subjects?|papers?|courses?)\b/i)![1]; }
-        else { const hm = c.match(/\b(?:backlog|arrear)s?\s+history\s*[:=-]?\s*(\d+|none|nil|zero)\b/i); if (hm) count = /^\d+$/.test(hm[1]) ? +hm[1] : 0; }
+        else { const hm = c.match(/\b(?:backlog|arrear)s?\s+history\s*[:=-]?\s*(\d+|none|nil|zero)\b/i) || c.match(/\bhistory of (?:backlogs?|arrears?|kts?)\s*[:=-]\s*(\d+|none|nil|zero)\b/i); if (hm) count = /^\d+$/.test(hm[1]) ? +hm[1] : 0; }
       }
       if (count == null && pendingWord.test(c)) count = "unknown";
       if (count != null) {

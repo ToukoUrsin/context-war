@@ -94,6 +94,7 @@ function policyScore(d: Doc): number {
   const crit = criteriaFromPolicy(d).length;
   if (!crit) return 0;
   if (POLICY_HINT.test(d.full)) s += 3;
+  else if (/\b(drive|recruitment|hiring)\b/i.test(d.title) && /\b(final|criteria|eligib\w*|requirements?)\b/i.test(d.title + " " + d.type)) s += 3;
   s += Math.min(crit * 2, 4);
   if (/\b(students?|candidates?|applicants?)\b[^.]{0,40}\b(must|should|need|required|eligible|allowed|with)\b/i.test(d.text)) s += 2;
   if (/\b(minimum|at least|cut-?off|or above|or higher|not below|no more than|at most|maximum|required|must|only)\b/i.test(d.text) || /\d\s*\+/.test(d.text)) s += 2;
@@ -343,6 +344,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     const degFact = facts.find((x) => x.attr === "degree" && x.about !== "other" && Array.isArray(x.value));
     const studentDeg = degFact ? (degFact.value as string[])[0] : undefined;
     if (attr === "branch" && studentDeg && addedDegrees.has(studentDeg)) { results.push({ ...base, status: "met", value: studentDeg + " (branch rule is for the original programmes)", factIds: [], note: "An addendum admits " + studentDeg + " students." }); continue; }
+    if (pf.status === "missing" && attr === "cgpa" && (cr as any).altPct != null) { const ug = pickFacts("ug"); if (ug.status === "ok" && typeof ug.facts[0].value === "number") { const ok = (ug.facts[0].value as number) >= (cr as any).altPct - 1e-9; results.push({ ...base, rule: rule + " (or " + (cr as any).altPct + "%)", status: ok ? "met" : "failed", value: ug.facts[0].value + "%", factIds: [ug.facts[0].docId], note: "Met through the percentage alternative." }); continue; } }
     if (pf.status === "missing" && attr === "ug") { const conv = cr.conv ?? criteriaFromPolicyConv.get(cr.docId) ?? convDoc?.conv; const convFrom = cr.conv || criteriaFromPolicyConv.get(cr.docId) ? null : convDoc?.id; const cg = pickFacts("cgpa"); if (conv && cg.status === "ok" && typeof cg.facts[0].value === "number") { const pct = +(((cg.facts[0].value as number) - conv[0]) * conv[1]).toFixed(2); const ok = evaluate(cr, pct); results.push({ ...base, status: ok ? "met" : "failed", value: pct + "% (from CGPA " + cg.facts[0].value + " by the stated formula)", factIds: [...(convFrom ? [convFrom] : []), cg.facts[0].docId], note: "" }); continue; } }
     if (pf.status === "missing" && (SOFT.has(attr) && !(attr === "batch" && cr.soft === false) || cr.soft === true)) { results.push({ ...base, status: "met", value: "no record says otherwise", factIds: [], note: "Nothing in the packet shows this rule is broken." }); continue; }
     if (pf.status === "missing") { results.push({ ...base, status: "missing", factIds: [], note: "No official record gives this." }); continue; }
