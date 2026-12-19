@@ -38,7 +38,7 @@ export const ATTR_LABEL: Record<Attr, string> = {
 };
 
 const RX = {
-  cgpa: /\b(c\.?\s?g\.?\s?p\.?\s?a\.?|cgpi|c\.?p\.?i\.?|gpa|grade point average|aggregate grade|pointer)\b/i,
+  cgpa: /\b(c\.?\s?g\.?\s?p\.?\s?a\.?(?:'?s)?|cgpis?|c\.?p\.?i\.?|gpa|grade point average|aggregate grade|pointer)\b/i,
   backlog: /\b(failed or pending (?:courses|subjects|papers)|live kts?|backlogs?|arrears?|a\.?t\.?k\.?t\.?s?|back[- ]?papers?|supplementar(?:y|ies)|re-?appears?|kts?|failed (?:subjects?|papers?|courses?))\b/i,
   backlogHistory: /\b((?:any |a )?history of (?:any )?(?:backlogs?|arrears?|kts?)|(?:backlog|arrear)s? history|(?:dead|cleared|past|previous|total|cumulative) (?:backlogs?|arrears?)|ever (?:had|failed)|any backlogs? (?:in the past|ever)|(?:backlogs?|arrears?) (?:at any (?:time|point)|ever))\b/i,
   attendance: /\battendance\b/i,
@@ -377,7 +377,7 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
       else if (/\b(not verified|unverified|no record|re-?check|pending|awaiting|awaited|could not be verified|expired|invalid|under verification)\b/i.test(c)) add("cert", "unknown", c);
       else if (/\b(verified|valid|holds|has|completed|passed|issued|cleared|confirmed)\b/i.test(c)) add("cert", true, c);
     }
-    const pendingWord = /\b(cannot be (?:certified|confirmed|verified|determined|issued)|not on record|pending|awaited|not (?:yet )?(?:available|declared|published|updated|received|released|provided|submitted|verified)|withheld|unknown|to be (?:confirmed|declared|updated|verified)|under (?:review|revaluation|re-?evaluation|verification)|missing|not on (?:file|record)|unavailable|tbd|tbc|n\/a)\b/i;
+    const pendingWord = /\b(illegible|unreadable|smudged|cannot be (?:certified|confirmed|verified|determined|issued)|not on record|pending|awaited|not (?:yet )?(?:available|declared|published|updated|received|released|provided|submitted|verified)|withheld|unknown|to be (?:confirmed|declared|updated|verified)|under (?:review|revaluation|re-?evaluation|verification)|missing|not on (?:file|record)|unavailable|tbd|tbc|n\/a)\b/i;
     // CGPA
     const mc = c.match(RX.cgpa);
     if (mc && !/\bsgpa\b/i.test(mc[0])) {

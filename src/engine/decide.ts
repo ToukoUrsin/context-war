@@ -208,6 +208,8 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   const rollLink = new Map<string, string>();   // roll -> the record that ties it to the student's name
   for (const d of docs) if (aboutTargetByName(d) === "target" && !isUnofficial(d)) { const rs = rollNumbers(d.full); if (rs.length === 1) { linkedRolls.add(rs[0]); if (!rollLink.has(rs[0])) rollLink.set(rs[0], d.id); } }
   const aboutTarget = (d: Doc): "target" | "other" | "none" => {
+    // a roll range ("21IT120-21IT135", "21IT120 to 21IT135") that contains the student's roll
+    for (const m of d.full.matchAll(/\b([A-Z0-9]*?[A-Z]+)(\d{2,4})\s*(?:-|\u2013|to|through)\s*(?:\1)?(\d{2,4})\b/gi)) for (const r of linkedRolls) { const mr = r.match(/^([A-Z0-9]*?[A-Z]+)(\d{2,4})$/i); if (mr && mr[1].toUpperCase() === m[1].toUpperCase() && +mr[2] >= +m[2] && +mr[2] <= +m[3] && m[2].length === mr[2].length) return "target"; }
     const byName = aboutTargetByName(d);
     if (byName !== "none" || qRolls.length) return byName;
     const rs = rollNumbers(d.full);
@@ -317,6 +319,9 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     const mine = (studentTokens.length > 0 && has(studentTokens[0]) && (studentTokens.length === 1 || has(studentTokens[studentTokens.length - 1]))) || [...linkedRolls].some((r) => c.toUpperCase().includes(r));
     if (mine) return false;
     const rs = rollNumbers(c); if (rs.length && linkedRolls.size && !rs.some((r) => linkedRolls.has(r))) return true;
+    // long all-digit enrolment numbers (230410116020) name another student when they differ from the one asked about
+    const qd = (q.match(/\b\d{9,15}\b/g) ?? []); const cd = c.match(/\b\d{9,15}\b/g) ?? [];
+    if (qd.length && cd.length && !cd.some((x) => qd.includes(x))) return true;
     return studentTokens.length > 0 && personPairs(c).some(([a, b]) => knownOthers.has(a + " " + b));
   };
   const hints = { skipClause: otherInClause, subjects: [...criteria.values()].filter((c) => c.subject).map((c) => c.subject!), certKeys: [...criteria.values()].filter((c) => c.certKey).map((c) => c.certKey!) };

@@ -71,6 +71,95 @@ function pick(o: Record<string, unknown>, keys: string[]): [string, unknown] | n
 
 const LEAD_ID = /^\s*[\[(]?\s*([A-Za-z]{0,6}[-_ ]?\d{1,4}[A-Za-z]?)\s*[\])]?\s*[:.\-\u2013|)]\s+/;
 
+
+// ---------- structured exports (CSV rows, key=value pairs, JSON text, whitespace tables) into plain sentences ----------
+const KNOWN_KEY = /^(?:s\.?\s?no|sr|sl|#|name|student(?:_?name)?|full_?name|roll(?:_?no)?|roll_?number|reg(?:_?no)?|regno|registration(?:_?no)?|usn|prn|enrl\.?(?:_?no)?|enrol+ment(?:_?no)?|seat_?no|student_?id|id|br|branch|dept|department|discipline|programme|program|degree|course|batch|year|grad(?:uation)?_?year|passing_?year|year_?of_?passing|yop|cgpa\w*|cpi\w*|cgpi|gpa|sgpa\w*|spi|backlogs?\w*|active_?\w*|activebl|bl|arrears?\w*|kts?|atkts?|live_?kts?|cleared_?\w*|dead_?kts?|history\w*|attendance\w*|attn\w*|dob|date_?of_?birth|birth_?date|age|10th\w*|12th\w*|x_?\w*|xii_?\w*|class_?(?:10|12|x|xii)\w*|ssc\w*|hsc\w*|sslc\w*|tenth\w*|twelfth\w*|diploma\w*|gap\w*|status|result|remarks?|offer\w*|company|ctc\w*|lpa|category|placed|verified_?by|issued_?by|date|sem(?:ester)?\w*|marks|percentage|pct|registered|registration_?status|dues|disciplinary\w*)$/i;
+function humanKey(k: string, v: string): [string, string] {
+  const key = k.trim().replace(/^["']|["']$/g, "");
+  const n = key.toLowerCase().replace(/[\s.-]+/g, "_");
+  const num = /^-?\d+(?:\.\d+)?$/.test(v.trim());
+  const pct = (label: string) => [label, num && !/%/.test(v) && parseFloat(v) > 10 ? v.trim() + "%" : v] as [string, string];
+  if (/^(?:active_?(?:backlogs?|bl|arrears?|kts?|atkts?)|(?:backlogs?|arrears?|kts?)_?(?:active|current|live|standing|pending)|live_?kts?|activebl|current_?backlogs?|standing_?arrears?|pending_?backlogs?|bl|backlogs?|arrears?|kts?|atkts?|no_?of_?backlogs?)$/.test(n)) return ["active backlogs", v];
+  if (/^(?:cleared_?(?:backlogs?|arrears?|kts?)|dead_?kts?|(?:backlog|arrear)s?_?history|history_?of_?(?:backlogs?|arrears?)|past_?backlogs?|total_?backlogs?|backlogs?_?(?:cleared|ever|total))$/.test(n)) return ["backlog history", v];
+  if (/^(?:c?gpa|cgpa\w*|cpi\w*|cgpi)$/.test(n)) { const rest = n.replace(/^(?:cgpa|cpi|cgpi|gpa)_?/, ""); return [rest ? "CGPA (" + rest.replace(/_/g, " ") + ")" : "CGPA", v]; }
+  if (/^(?:sgpa|spi)\w*$/.test(n)) return ["SGPA" + (n.replace(/^(?:sgpa|spi)_?/, "") ? " (" + n.replace(/^(?:sgpa|spi)_?/, "").replace(/_/g, " ") + ")" : ""), v];
+  if (/^(?:class_?)?(?:12|xii)(?:th)?(?:_\w+)?$|^hsc\w*|^twelfth\w*|^puc\w*|^intermediate\w*/.test(n)) return pct("Class 12 marks");
+  if (/^(?:class_?)?(?:10|x)(?:th)?(?:_\w+)?$|^ssc\w*|^sslc\w*|^tenth\w*|^matric\w*/.test(n)) return pct("Class 10 marks");
+  if (/^diploma\w*/.test(n)) return pct("Diploma marks");
+  if (/^(?:attendance|attn)\w*/.test(n)) return pct("attendance" + (n.replace(/^(?:attendance|attn)_?/, "") ? " (" + n.replace(/^(?:attendance|attn)_?(?:pct|percent|percentage)?_?/, "").replace(/_/g, " ") + ")" : "").replace(/ \(\)$/, ""));
+  if (/^(?:roll(?:_?no)?|roll_?number|reg(?:_?no)?|regno|registration_?no|usn|prn|enrl_?(?:no)?|enrol+ment(?:_?no)?|seat_?no|student_?id)$/.test(n)) return ["roll no", v];
+  if (/^student$/.test(n)) return [/\d/.test(v) ? "roll no" : "name", v];
+  if (/^(?:name|student_?name|full_?name)$/.test(n)) return ["name", v];
+  if (/^(?:branch|br|dept|department|discipline)$/.test(n)) return ["branch", v];
+  if (/^(?:batch|grad(?:uation)?_?year|passing_?year|year_?of_?passing|yop|pass_?out_?year|expected_?(?:passing|graduation)(?:_?year)?)$/.test(n)) return ["graduating batch", v];
+  if (/^(?:dob|date_?of_?birth|birth_?date)$/.test(n)) return ["date of birth", v];
+  return [key.replace(/_/g, " "), v];
+}
+const unq = (s: string) => s.trim().replace(/^"(.*)"$/, "$1").replace(/^'(.*)'$/, "$1").trim();
+function splitRow(l: string, d: string): string[] {
+  if (d !== ",") return l.replace(/^\s*\|/, "").replace(/\|\s*$/, "").split(d === "  " ? /\s{2,}|\t/ : d).map((x) => x.trim());
+  const out: string[] = []; let cur = "", q = false;
+  for (const ch of l) { if (ch === '"') q = !q; else if (ch === "," && !q) { out.push(cur.trim()); cur = ""; } else cur += ch; }
+  out.push(cur.trim()); return out;
+}
+function rowSentences(keys: string[], vals: string[]): string[] {
+  const pairs = keys.map((k, i) => humanKey(k, unq(vals[i] ?? ""))).filter(([k, v]) => v !== "" && !/^(?:s\.?\s?no|sr|sl|#)$/i.test(k));
+  for (const p of pairs) if (p[0] === "name" && /^[A-Z][A-Z .'-]+$/.test(p[1])) p[1] = p[1].toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase());
+  const who = [pairs.find(([k]) => k === "name")?.[1], pairs.find(([k]) => k === "roll no")?.[1]].filter(Boolean);
+  const tag = who.length === 2 ? who[0] + " (" + who[1] + ")" : who[0] ?? "";
+  const rest = pairs.filter(([k]) => k !== "name" && k !== "roll no");
+  if (!rest.length) return [tag];
+  return rest.map(([k, v]) => (tag ? tag + ", " : "") + k + ": " + v + ".");
+}
+export function structuredToProse(text: string): string {
+  if (!text || text.length > 200000) return text;
+  // JSON written into the text
+  const tt = text.trim();
+  if (/^[\[{]/.test(tt)) { try { const j = JSON.parse(tt); const lines: string[] = []; const walk = (o: any, pre: string) => { if (Array.isArray(o)) o.forEach((x, i) => (x && typeof x === "object" ? (lines.push(...(Object.keys(x).length ? rowSentences(Object.keys(x).filter((k) => typeof x[k] !== "object"), Object.keys(x).filter((k) => typeof x[k] !== "object").map((k) => String(x[k] ?? ""))) : [])), Object.keys(x).filter((k) => x[k] && typeof x[k] === "object").forEach((k) => walk(x[k], k))) : lines.push((pre ? pre + ": " : "") + String(x)))); else if (o && typeof o === "object") { const flat = Object.keys(o).filter((k) => o[k] === null || typeof o[k] !== "object"); if (flat.length) lines.push(...rowSentences(flat, flat.map((k) => String(o[k] ?? "")))); for (const k of Object.keys(o).filter((k) => o[k] && typeof o[k] === "object")) walk(o[k], k); } }; walk(j, ""); if (lines.length) return lines.join("\n"); } catch {} }
+  const L = text.split("\n");
+  const out: string[] = [];
+  for (let i = 0; i < L.length; i++) {
+    const line = L[i];
+    // a header row followed by data rows
+    let done = false;
+    for (const d of ["\t", "|", ",", ";", "  ", " "]) {
+      if (d === " " && /[,|\t;]/.test(line)) continue;
+      const h = (d === " " ? line.trim().split(/\s+/) : splitRow(line, d)).filter((x) => x !== "");
+      if (h.length < 3 || h.length > 14) continue;
+      if (!h.every((x) => /^[A-Za-z#][A-Za-z0-9_ .()%#/'-]{0,30}$/.test(x))) continue;
+      const known = h.filter((x) => KNOWN_KEY.test(x.trim().replace(/[\s.-]+/g, "_").replace(/_+$/, ""))).length;
+      if (known < 2 || known < h.length / 2) continue;
+      const rows: string[][] = []; let j = i + 1;
+      for (; j < L.length; j++) {
+        const r = L[j]; if (/^\s*\|?\s*:?-{2,}/.test(r)) continue;
+        if (!r.trim()) break;
+        if (d === " " && (/[:"=]/.test(r) || !/^\s*\S*\d/.test(r))) break;
+        let cells = d === " " ? r.trim().replace(/\[[^\]]*\]|\([^)]*\)/g, (m) => m.replace(/\s+/g, "\u0001")).split(/\s+/).map((x) => x.replace(/\u0001/g, " ")) : splitRow(r, d);
+        if (d === " ") { const ni = h.findIndex((x) => /^(?:name|student_?name|full_?name)$/i.test(x)); if (ni >= 0 && cells.length > h.length) { const right = h.length - ni - 1; cells = [...cells.slice(0, ni), cells.slice(ni, cells.length - right).join(" "), ...cells.slice(cells.length - right)]; } }
+        if (cells.length !== h.length || !cells.some((c) => /\d/.test(c))) break;
+        rows.push(cells);
+      }
+      if (!rows.length) continue;
+      for (const r of rows) out.push(...rowSentences(h, r));
+      if (j < L.length && L[j] !== undefined && L[j].trim() && !rows.length) out.push(L[j]);
+      i = j - 1; done = true; break;
+    }
+    if (done) continue;
+    // rule expressions ("cgpa>=7.5 ; active_backlogs==0 ; branch in {CSE, IT}")
+    if (/\b[A-Za-z][A-Za-z0-9_]{1,30}\s*(?:==|>=|<=|=>|=<|!=|>|<)\s*[\w.]+|\b[A-Za-z_]{2,30}\s+(?:in|not in)\s*[{\[(]/.test(line)) {
+      const OPW: Record<string, string> = { "==": ":", ">=": "at least", "=>": "at least", "<=": "at most", "=<": "at most", ">": "more than", "<": "less than", "!=": "not" };
+      let l2 = line.replace(/\b([A-Za-z][A-Za-z0-9_]{1,30})\s*(==|>=|<=|=>|=<|!=|>|<)\s*([\w.]+%?)/g, (m, k, op, v) => { if (!/_/.test(k) && op !== "==" && op !== "!=" && !/^[a-z]+$/.test(k)) return m; const [hk, hv] = humanKey(k, v); return hk + (OPW[op] === ":" ? ": " : " " + OPW[op] + " ") + hv; });
+      l2 = l2.replace(/\b([A-Za-z_]{2,30})\s+(not in|in)\s*[{\[(]([^}\])]*)[}\])]/g, (m, k, op, v) => { const [hk] = humanKey(k, ""); return (op === "in" ? hk + " only: " : hk + " not: ") + v.replace(/["']/g, ""); });
+      out.push(l2.replace(/\s+;\s+/g, "; ")); continue;
+    }
+    // key=value pairs ("student=22CS118; name=\"Ritika Bose\"; active_backlogs=0")
+    const kv = [...line.matchAll(/(?:^|[\s;,|])([A-Za-z][A-Za-z0-9_]{1,30})\s*=\s*("[^"]*"|'[^']*'|[^;,|\n]+?)(?=\s*(?:[;,|]|$|\s+[A-Za-z][A-Za-z0-9_]{1,30}\s*=))/g)];
+    if (kv.length >= 2 && kv.some((m) => /_/.test(m[1]) || KNOWN_KEY.test(m[1]))) { out.push(...rowSentences(kv.map((m) => m[1]), kv.map((m) => m[2]))); continue; }
+    out.push(line);
+  }
+  return out.join("\n");
+}
+
 /** bounds on one request: a real packet is far below these, and they keep every regex fast on hostile input */
 const MAX_DOC_TEXT = 40000, MAX_RAW_DOCS = 400;
 function docFrom(raw: unknown, order: number, fallbackId?: string): Doc {
@@ -80,6 +169,7 @@ function docFrom(raw: unknown, order: number, fallbackId?: string): Doc {
     raw = raw.slice(0, MAX_DOC_TEXT);
     const m = (raw as string).match(LEAD_ID);
     if (!fallbackId && m) { id = m[1]; rawIdOut = m[1]; text = raw.slice(m[0].length); } else text = raw;
+    { const segs: string[] = []; let mm: RegExpMatchArray | null; while (segs.length < 4 && (mm = text.match(/^\s*([^|\n\[]{2,100}?)\s+\|\s+(?=\S)/)) && !/\d\s*$/.test(mm[1]) && !/(?:>=|<=|\d{2,})/.test(mm[1])) { segs.push(mm[1].trim()); text = text.slice(mm[0].length); } if (segs.length) title = segs.join(" - "); }
   } else if (raw && typeof raw === "object") {
     const o = raw as Record<string, unknown>;
     const used = new Set<string>();
@@ -96,6 +186,9 @@ function docFrom(raw: unknown, order: number, fallbackId?: string): Doc {
     meta = rest.join("; ");
     if (!text && !title) text = meta;
   }
+  // a leading "[issued_by: Exam Cell | date: 2026-11-12 | status: final]" block is the record's metadata
+  { const mb = text.match(/^\s*\[([^\]\n]{3,300})\]\s*/); if (mb && /\b\w+\s*[:=]\s*\S/.test(mb[1])) { const parts = mb[1].split(/\s*[|;]\s*/).map((p) => p.match(/^([A-Za-z _-]{2,30})\s*[:=]\s*(.+)$/)).filter(Boolean) as RegExpMatchArray[]; if (parts.length) { for (const p of parts) { const k = p[1].trim().toLowerCase().replace(/[_-]/g, " "); if (/^(date|dated|issued on|on)$/.test(k)) { if (!date) date = p[2].trim(); } else type = [type, k + ": " + p[2].trim()].filter(Boolean).join("; "); } text = text.slice(mb[0].length); } } }
+  text = structuredToProse(text);
   // ERP-style "Key: Value" lines: lift the record type, status, issuer and date into the header fields
   const kvLines = text.split(/\n/).filter((l) => /^\s*[A-Z][A-Za-z /()-]{1,30}:\s*\S/.test(l));
   if (kvLines.length >= 3) {
