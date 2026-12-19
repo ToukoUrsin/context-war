@@ -288,7 +288,21 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     for (const p of named.length ? named : []) if ((dateValue(p) ?? 0) <= when) { supersededIds.add(p.id); withdrawNotice = d.id; }
   }
   if (opts.ignoreAuthority) supersededIds.clear();
-  const governing = pool.filter((d) => !supersededIds.has(d.id));
+  // a circular that lists several drives as items: keep the general lines and the item for the drive asked about
+  const scopeToDrive = (p: Doc): Doc => {
+    const lines = p.text.split("\n");
+    const ITEM = /^\s*(?:\(?[a-z0-9]{1,2}[).:]|[-*\u2022]|\d+\.)\s+/i;
+    const items = lines.map((l, i) => ({ l, i })).filter(({ l }) => ITEM.test(l) && /\b[A-Z][a-zA-Z&]+(?:\s+[A-Z][a-zA-Z&]+)*\s*(?:[,:(\u2013\u2014-])/.test(l.replace(ITEM, "")));
+    const dt = (distinct.length ? distinct : driveTokens);
+    if (items.length < 2 || !dt.length) return p;
+    const hit = items.filter(({ l }) => dt.some((t) => new RegExp("\\b" + escapeRx(t) + "\\b", "i").test(l)));
+    const named = items.filter(({ l }) => /^[^,:]{0,60}\b(?:[A-Z][a-z]+\s+)?(?:[A-Z][a-zA-Z]+)\b/.test(l.replace(ITEM, "")));
+    if (!hit.length || hit.length === items.length || named.length < 2) return p;
+    const drop = new Set(items.filter((x) => !hit.includes(x)).map((x) => x.i));
+    const text = lines.filter((_, i) => !drop.has(i)).join("\n");
+    return { ...p, text, full: p.full.replace(p.text, text) };
+  };
+  const governing = pool.filter((d) => !supersededIds.has(d.id)).map(scopeToDrive);
   const isAmend = (p: Doc) => /\b(addendum|corrigendum|amendment|erratum|notice of change|change notice|amendment notice)\b/i.test(p.full) || (KEEPS_DRAFT.test(p.full) && !isDraft(p)) || /\b(revised|revision|update|amended|correction)\b/i.test(p.title + " " + p.type) || /\b(cut-?off|criteri\w+|threshold|minimum)\b[^.]{0,40}\b(lowered|raised|revised|reduced|relaxed|changed|amended)\b/i.test(p.text);
   const ordered = [...governing].sort((a, b) => (isAmend(a) ? 1 : 0) - (isAmend(b) ? 1 : 0) || (dateValue(a) ?? 0) - (dateValue(b) ?? 0) || a.order - b.order);
   const criteriaFromPolicyConv = new Map<string, [number, number]>();
@@ -416,6 +430,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     const degFact = facts.find((x) => x.attr === "degree" && x.about !== "other" && Array.isArray(x.value));
     const studentDeg = degFact ? (degFact.value as string[])[0] : undefined;
     if (attr === "branch" && studentDeg && addedDegrees.has(studentDeg)) { results.push({ ...base, status: "met", value: studentDeg + " (branch rule is for the original programmes)", factIds: [], note: "An addendum admits " + studentDeg + " students." }); continue; }
+    if (pf.status === "ok" && attr === "cgpa" && (cr as any).altPct != null && evaluate(cr, pf.facts[0].value, pf.facts[0].extra) === false) { const ug = pickFacts("ug"); if (ug.status === "ok" && typeof ug.facts[0].value === "number" && (ug.facts[0].value as number) >= (cr as any).altPct - 1e-9) { results.push({ ...base, rule: rule + " (or " + (cr as any).altPct + "%)", status: "met", value: ug.facts[0].value + "%", factIds: [ug.facts[0].docId], note: "Met through the percentage alternative." }); continue; } }
     if (pf.status === "missing" && attr === "cgpa" && (cr as any).altPct != null) { const ug = pickFacts("ug"); if (ug.status === "ok" && typeof ug.facts[0].value === "number") { const ok = (ug.facts[0].value as number) >= (cr as any).altPct - 1e-9; results.push({ ...base, rule: rule + " (or " + (cr as any).altPct + "%)", status: ok ? "met" : "failed", value: ug.facts[0].value + "%", factIds: [ug.facts[0].docId], note: "Met through the percentage alternative." }); continue; } }
     if (pf.status === "missing" && attr === "ug") { const conv = cr.conv ?? criteriaFromPolicyConv.get(cr.docId) ?? convDoc?.conv; const convFrom = cr.conv || criteriaFromPolicyConv.get(cr.docId) ? null : convDoc?.id; const cg = pickFacts("cgpa"); if (conv && cg.status === "ok" && typeof cg.facts[0].value === "number") { const pct = +(((cg.facts[0].value as number) - conv[0]) * conv[1]).toFixed(2); const ok = evaluate(cr, pct); results.push({ ...base, status: ok ? "met" : "failed", value: pct + "% (from CGPA " + cg.facts[0].value + " by the stated formula)", factIds: [...(convFrom ? [convFrom] : []), cg.facts[0].docId], note: "" }); continue; } }
     if (pf.status === "missing" && (SOFT.has(attr) && !(attr === "batch" && cr.soft === false) || cr.soft === true)) { results.push({ ...base, status: "met", value: "no record says otherwise", factIds: [], note: "Nothing in the packet shows this rule is broken." }); continue; }
