@@ -420,7 +420,8 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     break;
   }
   // a "1.5 times the offer held" rule takes the new drive's CTC from its own notice
-  { const pc = criteria.get("placed"); if (pc && pc.ratio != null && pc.ctc == null) for (const p of governing) { if (p.id === pc.docId) continue; const m = p.full.match(/\bctc\b[^.;]{0,20}?(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?)/i) || p.full.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?)/i); if (m) { criteria.set("placed", { ...pc, ctc: parseFloat(m[1]) }); break; } } }
+  const lpaIn = (s: string): number | null => { const m = s.match(/\bctc\b[^.;]{0,20}?(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?|l\.p\.a)/i) || s.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?|l\.p\.a)/i); if (m) return parseFloat(m[1]); const r = s.match(/(?:rs\.?|inr|\u20b9)\s*([\d,]{5,})(?:\s*(?:\/-)?\s*(per month|a month|monthly|pm|p\.m\.))?/i); if (r) { const v = parseInt(r[1].replace(/,/g, ""), 10) / 100000; return r[2] ? +(v * 12).toFixed(2) : v; } return null; };
+  { const pc = criteria.get("placed"); if (pc && pc.ratio != null && pc.ctc == null) for (const p of governing) { if (p.id === pc.docId) continue; const v = lpaIn(p.full); if (v != null) { criteria.set("placed", { ...pc, ctc: v }); break; } } }
   // school marks graded in CGPA: convert only with a factor the packet states ("multiply the CGPA by 9.5")
   { let factor: number | null = null; for (const d of docs) { if (unofficial.has(d.id)) continue; const m = d.full.match(/\bmultipl\w*\s+(?:the\s+)?(?:cgpa|gpa|grade points?)\s+by\s+(\d+(?:\.\d+)?)/i) || d.full.match(/\b(?:cgpa|gpa)\s*(?:x|\u00d7|\*)\s*(\d+(?:\.\d+)?)/i) || d.full.match(/\b(\d+(?:\.\d+)?)\s*(?:x|\u00d7|\*)\s*(?:cgpa|gpa)\b/i); if (m && +m[1] > 5 && +m[1] <= 12) { factor = +m[1]; break; } }
     for (const f of facts) if ((f as any).cgpaScale && typeof f.value === "number") { if (factor) { f.value = +(f.value * factor).toFixed(2); (f as any).cgpaScale = false; } else f.value = "unknown"; } }
