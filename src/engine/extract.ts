@@ -46,7 +46,7 @@ const RX = {
   diploma: /\bdiploma\b/i,
   batch: /\b(batch|graduat\w*|pass(?:ing|ed)?[- ]?outs?|passouts?|year of (?:passing|graduation|completion)|class of|completing (?:in|by)|degree completion|final[- ]year students?)\b/i,
   branch: /\b(branch(?:es)?|department|dept\.?|stream|discipline|specialization|specialisation|programme|program|degree)\b/i,
-  placed: /\b(offer[^.;]{0,40}\b(?:status\s*:?\s*)?accepted|status\s*:?\s*accepted|offer[^.;]{0,30}\bdeclined|offer (?:accepted|letter issued|received|confirmed)|accepted the offer|status\s*:?\s*placed|(?:hold|holds|holding|has|have|having|accepted|with)\s+(?:an?\s+)?(?:[\w-]+\s+){0,2}(?:offer|job)s?|already placed|placed students?|is placed|was placed|been placed|got placed|placed (?:at|with|in)|holding an? (?:offer|job)|holds an? (?:offer|job)|has an? (?:offer|job)|accepted an? (?:offer|job)|offer letter|one (?:student|candidate),? one (?:offer|job)|one[- ]offer|unplaced|not (?:yet )?placed|no (?:job )?offers?|existing offer|prior offer|signed an? offer|joining letter)\b/i,
+  placed: /\b(offer status\s*[:=-]\s*(?:held|accepted|active)|(?:was |been )?issued an offer|offer[^.;]{0,40}\b(?:status\s*:?\s*)?accepted|status\s*:?\s*accepted|offer[^.;]{0,30}\bdeclined|offer (?:accepted|letter issued|received|confirmed)|accepted the offer|status\s*:?\s*placed|(?:hold|holds|holding|has|have|having|accepted|with)\s+(?:an?\s+)?(?:[\w-]+\s+){0,2}(?:offer|job)s?|already placed|placed students?|is placed|was placed|been placed|got placed|placed (?:at|with|in)|holding an? (?:offer|job)|holds an? (?:offer|job)|has an? (?:offer|job)|accepted an? (?:offer|job)|offer letter|one (?:student|candidate),? one (?:offer|job)|one[- ]offer|unplaced|not (?:yet )?placed|no (?:job )?offers?|existing offer|prior offer|signed an? offer|joining letter)\b/i,
   gap: /\b(gap (?:year|years|in (?:studies|education|academics))|year gap|education(?:al)? gap|academic gap|break in (?:studies|education)|years? of gap)\b/i,
   disciplinary: /\b(disciplinary action|disciplinary proceedings?|disciplinary record|disciplinary penalty|disciplinary committee|probation|misconduct|malpractice|ragging|show[- ]cause|suspended from (?:the )?(?:college|institute|classes))\b/i,
   dues: /\b(pending (?:\w+ )?fees?|(?:\w+ )?fees? of rs\.?|dues statement|no-dues certificate|fee dues|fees? (?:due|pending|unpaid|outstanding)|no[- ]dues|dues (?:pending|outstanding|cleared)|pending dues|outstanding (?:fees?|dues))\b/i,
@@ -251,7 +251,7 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
     }
     // already placed / offer rules
     if (RX.placed.test(c) || /\bholding (?:an? )?(?:[\w-]+ )?(?:offer|job)\b|\b(?:one|1) (?:student|candidate),? (?:one|1)\b|\bdream\b|\balready hold\b/i.test(c)) {
-      const neg = /\b(not|no|ineligible|cannot|can't|barred|excluded|only unplaced|unplaced only|disqualif\w*|unplaced)\b/i.test(c);
+      const neg = /\b(not|no|ineligible|cannot|can't|barred|excluded|only unplaced|unplaced only|disqualif\w*)\b/i.test(c) || /\bunplaced\b/i.test(c) && /\b(only|must|eligible|open to|allowed|may apply)\b/i.test(c);
       const cw = c.replace(/\b(double|twice)\b/gi, "2 times").replace(/\b(triple|thrice)\b/gi, "3 times");
       const ratio = cw.match(/\bat least\s*(\d+(?:\.\d+)?)\s*(?:x|times)\b/i) || cw.match(/(\d+(?:\.\d+)?)\s*(?:x|times)\s+(?:their|the|his|her)\s+(?:accepted |current |existing )?(?:offer|ctc|package)/i);
       if (ratio) { const ctc = c.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?)/i) || text.match(/\bctc\s*(?:of\s*)?(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?)/i) || text.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?)/i); add("placed", "false", false, c); const cr = out.find((x) => x.attr === "placed")!; cr.ratio = parseFloat(ratio[1]); if (ctc) cr.ctc = parseFloat(ctc[1]); }
@@ -411,6 +411,8 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
     }
     if (/\bin (?:the |their )?first attempt\b/i.test(c) && /\b(?:passed|cleared)\s+all\b/i.test(c)) add("backlog_history", 0, c);
     if (/\b(?:second|third|2nd|3rd) attempt\b|\bRA\b|\bre-?appear(?:ed|ance)?\b|\bsupplementary\b[^.]{0,40}\b(?:cleared|passed)\b/.test(c) && !/\bno\b[^.]{0,15}\b(?:re-?appear|RA)\b/i.test(c)) { const i = out.findIndex((f) => f.attr === "backlog_history"); if (i < 0 || out[i].value === 0) { const f = { attr: "backlog_history" as Attr, value: 1, docId: doc.id, text: c }; if (i < 0) out.push(f); else out[i] = f; } }
+    if (/\baggregate\b/i.test(c) && !RX.tenth.test(c) && !RX.twelfth.test(c) && !out.some((f) => f.attr === "ug")) { const n = pickNum(c, c.search(/\baggregate\b/i), (x) => x.pct && x.v <= 100, true); if (n) add("ug", n.v, c); }
+    if (/\bstatus\s*[:=-]\s*active backlog\b|\bbacklog status\s*[:=-]\s*active\b/i.test(c) && !out.some((f) => f.attr === "backlogs")) add("backlogs", 1, c);
     // attendance
     if (RX.attendance.test(c)) { const kwi = c.search(RX.attendance); const nums = numbersIn(c).filter((x) => x.v > 1 && x.v <= 100); const corr = isCorrection ? correctedNumber(c, nums) : undefined; const n = corr ?? pickNum(c, kwi, (x) => x.v > 1 && x.v <= 100, true); if (n) { add("attendance", n.v, c); const sm = c.match(/\b(?:semester|sem)\s*([IVX]{1,4}|\d{1,2})\b/i); const f = out.find((x) => x.attr === "attendance"); if (f && sm) f.sem = romanOrInt(sm[1]); } else if (pendingWord.test(c)) add("attendance", "unknown", c); }
     for (const [attr, rx] of [["tenth", RX.tenth], ["twelfth", RX.twelfth], ["diploma", RX.diploma], ["ug", RX.ug]] as [Attr, RegExp][]) {
@@ -423,7 +425,7 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
       if (n) add(attr, n.v, c); else if (pendingWord.test(c)) add(attr, "unknown", c);
     }
     // batch
-    if (RX.batch.test(c) || /\bb\.?\s?tech\b|\bbatch\b/i.test(c)) {
+    if (RX.batch.test(c) || /\bb\.?\s?tech\b|\bbatch\b|\b(?:b\.?\s?sc|m\.?\s?sc|bca|mca|mba|b\.?\s?com|b\.?\s?e)\b[^.;]{0,40}\b20\d\d\s*[-\u2013/]\s*(?:20)?\d\d\b/i.test(c)) {
       const range = c.match(/\b(20[1-4]\d)\s*[-\u2013/]\s*(20[1-4]\d|\d{2})\b/);
       if (range) { let end = range[2]; if (end.length === 2) end = "20" + end; add("batch", [end], c); }
       else {
@@ -433,7 +435,7 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
       }
     }
     // branch
-    if (RX.branch.test(c) || /\b(b\.?\s?tech|b\.?\s?e\.?|be|btech|student of|studying|enrolled in|enrolment|admitted|engineering)\b/i.test(c)) { const br = branchesIn(c.replace(/\b(engineering|technology)\b(?!\s*\()/gi, (w) => w)); if (br.length === 1) add("branch", br, c); else if (br.length === 2 && br.includes("ME") && /\bmech/i.test(c) === false) add("branch", br.filter((b) => b !== "ME"), c); }
+    if (RX.branch.test(c) || /\b(b\.?\s?tech|b\.?\s?e\.?|be|btech|b\.?\s?sc|m\.?\s?sc|bca|mca|mba|b\.?\s?com|student of|studying|enrolled in|enrolment|admitted|engineering)\b/i.test(c)) { const br = branchesIn(c.replace(/\b(?:with )?(?:a )?(?:minor|honou?rs|specialisation|specialization|elective|open elective)\s+(?:degree\s+)?in\s+[A-Z][A-Za-z ]+/g, " ")); if (br.length === 1) add("branch", br, c); else if (br.length === 2 && br.includes("ME") && /\bmech/i.test(c) === false) add("branch", br.filter((b) => b !== "ME"), c); }
     if (!out.some((f) => f.attr === "branch") && !REQ_RX.test(c)) { const br = branchesIn(c); if (br.length === 1 && /,\s*[A-Z&]{2,5}\s*,|\(\s*[A-Z&]{2,5}\s*\)|^\s*[A-Z&]{2,5}\b|\b[A-Z&]{2,5}\s*,\s*(?:cgpa|batch|20\d\d)/.test(c)) add("branch", br, c); }
     // placed
     if (RX.placed.test(c) && !(/\bplaced students status\b/i.test(c) && !/\b(is|was|has been|got|accepted|holds?|status\s*:)\b/i.test(c))) {

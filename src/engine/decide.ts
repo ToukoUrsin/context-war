@@ -27,6 +27,7 @@ function personTokens(q: string): string[] {
 function rollNumbers(s: string): string[] {
   // roll / registration numbers (21CS031, SIT23CS014, MCA25-031, 2022B0417, 21-0417); course codes like EC302 or CS3602 are not rolls
   const out = [...s.matchAll(/\b((?:[A-Z]{2,4}-?)?\d{2}[A-Z]{2,4}-?\d{2,4}|\d{4}[A-Z]{1,4}\d{2,4}|\d{2}-\d{3,5}|[A-Z]\d{6,9}|[A-Z]{2,4}\d{2}-\d{3})\b/gi)].map((m) => m[1].toUpperCase());
+  for (const m of s.matchAll(/\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s*\(([A-Z0-9][A-Z0-9-]{3,})\)/g)) if (/\d/.test(m[1]) && /[A-Z]/.test(m[1])) out.push(m[1].toUpperCase());
   for (const m of s.matchAll(/\b(?:roll|reg(?:istration)?|enrol(?:l)?ment|usn)\b\.?\s*(?:no\b\.?|number\b|#)?\s*[:#-]?\s*(?=[A-Z0-9-]*\d)([A-Z0-9][A-Z0-9-]{3,})\b/gi)) out.push(m[1].toUpperCase());
   return [...new Set(out)];
 }
