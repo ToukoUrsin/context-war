@@ -18,7 +18,7 @@ function check(name: string, body: any, status: number, out: any, ms: number) {
   if (errs.length) { bad++; console.log("FAIL", name, errs.join("; ")); }
   return errs.length === 0;
 }
-const post = async (body: string, ct = "application/json") => { const t0 = performance.now(); let r: Response; try { r = await fetch(base + "/api/context-war", { method: "POST", headers: { "content-type": ct }, body, signal: AbortSignal.timeout(15000) }); } catch (e) { return { status: 0, j: null, ms: performance.now() - t0, ct: "timeout" }; } const txt = await r.text(); let j: any = null; try { j = JSON.parse(txt); } catch {} return { status: r.status, j, ms: performance.now() - t0, ct: r.headers.get("content-type") }; };
+const post = async (body: string, ct = "application/json") => { const t0 = performance.now(); let r: Response; try { r = await fetch(base + "/api/context-war" + (process.env.HARDEN_QUERY ?? ""), { method: "POST", headers: { "content-type": ct }, body, signal: AbortSignal.timeout(15000) }); } catch (e) { return { status: 0, j: null, ms: performance.now() - t0, ct: "timeout" }; } const txt = await r.text(); let j: any = null; try { j = JSON.parse(txt); } catch {} return { status: r.status, j, ms: performance.now() - t0, ct: r.headers.get("content-type") }; };
 const P = (extra: any = {}) => ({ case_id: "H1", question: "Is Asha Rao eligible for the Nexa drive?", documents: [{ id: "D1", title: "Nexa drive final criteria", text: "Nexa final policy: CGPA 7.0 or above, no active backlogs." }, { id: "D2", title: "Registrar record", text: "Registrar: Asha Rao, CGPA 7.4, active backlogs: 0." }], ...extra });
 // 1. valid-schema cases that must answer 200
 const valid: [string, any][] = [

@@ -43,7 +43,7 @@ Bun.serve({
       try { body = await readBody(req); } catch { return json({ error: "the request body could not be read", ...USAGE }, 400); }
       if (typeof body === "string") return json({ error: "the request body is not valid JSON", ...USAGE }, 400);
       const useModel = !!process.env.RELAY_TOKEN && url.searchParams.get("reader") !== "patterns";
-      const r: any = useModel ? await answerWithModel(body, { timeoutMs: Number(process.env.LLM_TIMEOUT_MS ?? 7000) }) : { ...answer(body), reader: "patterns" };
+      const r: any = useModel ? await answerWithModel(body, { timeoutMs: Number(process.env.LLM_TIMEOUT_MS ?? 8000) }) : { ...answer(body), reader: "patterns" };
       if (!r.evidence.length) return json({ case_id: r.case_id, error: "no documents found in the request", ...USAGE }, 400);
       const out: Record<string, unknown> = { case_id: r.case_id, decision: r.decision, evidence: r.evidence, explanation: r.explanation };
       if (url.searchParams.get("trace") === "1") { out.trace = r.trace; out.reader = r.reader; }
