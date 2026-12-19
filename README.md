@@ -85,9 +85,10 @@ After submission (19 Dec), pairs of new writer agents that had never seen the re
 | r5 | organiser-style with one or two interacting traps; five colleges' house styles | 68.2 | 69.3 | +1.1 (0.2 to 2.3) |
 | r6 | organiser-style policy and authority reasoning; every record type mixed in one packet | 74.3 | 74.8 | +0.5 (-0.9 to 2.2) |
 | r7 | organiser-style mix of routine, one-trap and two-trap cases; records from six different offices | 76.5 | 76.8 | +0.3 (-0.2 to 1.2) |
+| r8 | organiser-style, criteria spread evenly; students and drives named differently in question and records | 69.3 | 69.3 | 0.0 (no case changed; not deployed) |
 <!--/stress-->
 
-These first-contact scores are well below the final-set 95: on wording far from the problem statement's style, a pattern reader still misses roughly one decision in three. Organiser-style packets score higher (r3-a 79, r4-a 88, r5-a 80, r6-a 83, r7-a 89) than prose, export and mixed formats (r3-b 52, r4-b 76, r5-b 59, r6-b 67, r7-b 65). Each round of fixes gains about one point on the next unseen pair, and the gain is shrinking.
+These first-contact scores are well below the final-set 95: on wording far from the problem statement's style, a pattern reader still misses roughly one decision in three. Organiser-style packets score higher (r3-a 79, r4-a 88, r5-a 80, r6-a 83, r7-a 89, r8-a 80) than prose, export and mixed formats (r3-b 52, r4-b 76, r5-b 59, r6-b 67, r7-b 65, r8-b 59). Each round of fixes gained about one point on the next unseen pair at first, then less, then nothing (r8), so the loop was stopped there: what is left is wording a pattern reader does not generalise to.
 
 Reproduce:
 
