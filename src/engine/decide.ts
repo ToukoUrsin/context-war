@@ -93,7 +93,7 @@ function isDraft(d: Doc): boolean {
   const head = (d.title + " " + d.type + " " + d.meta);
   const lead = d.text.slice(0, 110);
   // phrases that mention a draft only to replace it are final signals
-  const strip = (s: string) => s.replace(/\b(supersed\w*|replac\w*|overrid\w*|in place of|instead of)\b[^.;]{0,40}\bdraft\w*/gi, " FINAL ").replace(/\bnot (?:yet )?(?:final|approved|official)\b|\bnon-?final\b|\bpre-?final\b|\b(?:final|approved)\s+nahi(?:n)?\b|\bfinal\b[^.]{0,30}\babhi baaki\b/gi, " DRAFTMARK ");
+  const strip = (s: string) => s.replace(/\b(supersed\w*|replac\w*|overrid\w*|in place of|instead of)\b[^.;]{0,40}\bdraft\w*/gi, " FINAL ").replace(/\bdraft\w*\b[^.;]{0,40}\b(?:stands|has been|is hereby|is now|now stands)\s+(?:withdrawn|cancelled|canceled|superseded|scrapped|void)\b/gi, " FINAL ").replace(/\bnot (?:yet )?(?:final|approved|official)\b|\bnon-?final\b|\bpre-?final\b|\b(?:final|approved)\s+nahi(?:n)?\b|\bfinal\b[^.]{0,30}\babhi baaki\b/gi, " DRAFTMARK ");
   const h = strip(head), l = strip(lead), all = strip(d.text);
   const DR = /\b(draft|proposed|tentative|provisional|preliminary|for (?:discussion|comments?|review|feedback)|under (?:review|discussion|consideration)|do not circulate|working copy|DRAFTMARK|outdated|obsolete|old version|previous version|earlier version|deprecated|archived|v0\.\d)\b/gi;
   const DRH = /\b(superseded|withdrawn|rescinded|cancelled|expired|no longer (?:valid|applies|applicable|in force))\b/gi;
@@ -112,10 +112,11 @@ function policyScore(d: Doc): number {
   else if (/\b(drive|recruitment|hiring)\b/i.test(d.title || d.text.slice(0, 90)) && /\b(final|criteria|eligib\w*|requirements?)\b/i.test(d.title + " " + d.type + " " + d.text.slice(0, 90))) s += 3;
   else if (/^\s*drive\s*:/im.test(d.text)) s += 3;
   else if (/\bfinal\b/i.test(d.title + " " + d.text.slice(0, 80)) && criteriaFromPolicy(d).length >= 1) s += 2;
+  else if (/\b(campus (?:hiring|drive|recruitment)|recruitment drive|hiring 20\d\d|graduate engineer trainee)\b/i.test(d.title + " " + d.text.split("\n")[0]) && crit >= 2 && !/^\s*(?:from|to|subject|dear|hi)\b/im.test(d.text) && !/\b(roll|reg(?:istration)?\.? no|enrol(?:l)?ment|usn|prn)\b/i.test(d.full)) s += 2;
   if (/\bmin(?:imum)?\.?\s+(?:cgpa|gpa|attendance|percentage|marks)\b/i.test(d.text)) s += 1;
   s += Math.min(crit * 2, 4);
   if (/\b(students?|candidates?|applicants?)\b[^.]{0,40}\b(must|should|need|required|eligible|allowed|with)\b/i.test(d.text)) s += 2;
-  if (/\b(minimum|at least|cut-?off|or above|or higher|not below|no more than|at most|maximum|required|must|only)\b/i.test(d.text) || /\d\s*\+/.test(d.text) || /(?:>=|<=|\u2265|\u2264)\s*\d|\bmin(?:imum)?\.?\s+[a-z ]{0,20}:\s*\d|\bnot allowed\b/i.test(d.text)) s += 2;
+  if (/\b(minimum|at least|cut-?off|or above|or higher|and above|or more|not below|no more than|at most|maximum|required|must|only)\b|&\s*above\b/i.test(d.text) || /\d\s*\+/.test(d.text) || /(?:>=|<=|\u2265|\u2264)\s*\d|\bmin(?:imum)?\.?\s+[a-z ]{0,20}:\s*\d|\bnot allowed\b/i.test(d.text)) s += 2;
   // looks like a student's record rather than a rule
   if (/\b(roll|reg(?:istration)?\.? no|enrol(?:l)?ment|usn)\b|\b\d{2}[A-Z]{2,4}\d{2,4}\b/i.test(d.full)) s -= 4;
   if (/\b(has|had|scored|obtained|secured|holds|got|achieved)\b[^.]{0,30}\b(cgpa|gpa|backlogs?|attendance|marks|offer)/i.test(d.text) && !/\b(a|any|every|each|no) (?:student|candidate)s?\b|\b(?:students|candidates) who\b|\bwho has\b/i.test(d.text)) s -= 3;
@@ -222,7 +223,10 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   const driveTokensAll = driveTokens;
   // policies for the named drive; when several match, keep those that match most of the drive's words ("Tarang Energy" vs "Tarang Retail")
   const driveWords = scored.filter((x) => x !== studentRun && (x.s >= 0 || rollOnly)).flatMap((x) => x.r.words).filter((w) => !/^(Drive|Campus|Placement|Final|Policy)$/i.test(w));
-  let relevantPolicies = policyDocs.filter((d) => !driveTokens.length || driveTokens.some((t) => mentions(d, t)));
+  const GENERIC_CO = /^(Motors?|Tech|Technologies|Systems|Software|Solutions|Labs|Digital|Analytics|Networks|Data|Cloud|Infra|Energy|Power|Retail|Logistics|Foods|Pharma|Capital|Finance|Bank|Consulting|Industries|Engineering|Services|Global|India|International|Centre|Center|Group|Works|Corporation|Corp|Ltd|Limited|Private|Pvt|Inc|Electricals?|Electronics|Automotive|Infotech|Semiconductors|Instruments|Health|Media|Commerce|Ventures|Rail|Grid|Steel|Chemicals)$/i;
+  const distinct = driveTokens.filter((t) => !GENERIC_CO.test(t));
+  let relevantPolicies = policyDocs.filter((d) => !driveTokens.length || (distinct.length ? distinct : driveTokens).some((t) => mentions(d, t)));
+  if (!relevantPolicies.length && distinct.length) relevantPolicies = policyDocs.filter((d) => driveTokens.some((t) => mentions(d, t)));
   if (relevantPolicies.length > 1 && driveWords.length > 1) { const hits = (d: Doc) => driveWords.filter((w) => mentions(d, w)).length; const nd = relevantPolicies.filter((d) => !isDraft(d)); const mx = Math.max(...(nd.length ? nd : relevantPolicies).map(hits)); relevantPolicies = relevantPolicies.filter((d) => hits(d) >= mx || (/\b(addendum|corrigendum|amendment|notice of change)\b/i.test(d.full) && hits(d) >= Math.min(2, mx))); }
   // the institution's general placement policy (one student one job, etc.) governs every drive
   if (relevantPolicies.length) for (const d of policyDocs) if (/\b(?:placement|campus|recruitment)\s+(?:policy|rules|code of conduct)\b/i.test(d.title) && !relevantPolicies.includes(d) && !driveTokensAll.some((t) => false) && !/\b(?:drive|for the)\b[^.]{0,30}\b[A-Z][a-z]+\b/.test(d.title.replace(/placement policy/i, ""))) relevantPolicies.push(d);
@@ -346,7 +350,9 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   // a rule-like sentence in the governing policy that the reader could not turn into a rule: say so instead of guessing
   const unread: { docId: string; text: string }[] = [];
   for (const p of governing) for (const cl of splitClauses(p.text)) {
-    if (!/\b(must|should|required|requirement|minimum|at least|not (?:be )?eligible|ineligible|only|mandatory|not allowed|cannot|shall)\b/i.test(cl)) continue;
+    const REQ_NOUN = /\b(test|clearance|certificate|certification|passport|visa|medical|fitness|fit|undertaking|police|colou?r[- ]vision|no-?show)\b/i;
+    if (/\b(taken from|as per|based on|on file|sourced from|according to)\b/i.test(cl) && !/\b(must|required|mandatory)\b/i.test(cl)) continue;
+    if (!/\b(must|should|required|requirement|minimum|at least|not (?:be )?eligible|ineligible|only|mandatory|not allowed|cannot|shall)\b/i.test(cl) && !(REQ_NOUN.test(cl) && cl.length < 160 && /\b(final|eligib\w*|criteria|requirements?)\b/i.test(p.full))) continue;
     if (!/\b(grade|percent|%|marks|course|subject|paper|exam|result|backlog|arrear|kt|attempt|cgpa|gpa|cpi|score|aggregate|throughout|gap|batch|branch|degree|attendance|offer|placed|suspen|debar|probation|disciplin|certif|intern|age|born|semester|passport|visa|verified by)\w*/i.test(cl)) continue;
     if (/\b(may apply|can apply|may appear|may sit|may register|are (?:also )?allowed|is (?:also )?allowed|permitted|also eligible|are welcome|not (?:a )?(?:criterion|requirement|considered|required))\b/i.test(cl)) continue;
     if (/\b(dress|attire|bring|carry|report(?:ing)?|venue|hall|time|closes?|deadline|ctc|salary|package|bond|location|interview|round|test date|register by|resume|photo|id card|laptop)\b/i.test(cl)) continue;
@@ -422,7 +428,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     if (attr === "cgpa" && !(f as any).scale4 && (cr as any).alt4 != null && (cr.value as number) <= 4) { results.push({ ...base, status: "missing", value: show(f.value, attr) + " (10-point)", factIds: [f.docId], note: "The policy uses a 4-point scale and the record a 10-point one." }); continue; }
     if (attr === "cgpa" && (f as any).scale4) { const a4 = (cr as any).alt4; const ok = a4 != null && typeof f.value === "number" ? f.value >= a4 - 1e-9 : null; results.push({ ...base, rule: a4 != null ? rule + " (or " + a4 + "/4.0)" : rule, status: ok === null ? "missing" : ok ? "met" : "failed", value: f.value + "/4.0", factIds: [f.docId], note: ok === null ? "The record is on a 4-point scale and the policy gives no 4-point equivalent." : "" }); continue; }
     if (attr === "cgpa" && noProvisional && (f as any).provisional) { results.push({ ...base, status: "missing", value: show(f.value, attr) + " (provisional)", factIds: [f.docId], note: "The policy accepts final results only; this CGPA is provisional." }); continue; }
-    if (attr === "backlogs" && backlogAtJoining && /\b(?:at the time of|before|by|on or before) (?:the )?joining\b/i.test(docs.find((x) => x.id === cr.docId)?.text ?? "") && typeof f.value === "number" && f.value > 0) { results.push({ ...base, status: "missing", value: show(f.value, attr) + " now", factIds: [f.docId], note: "The rule applies at joining; whether the backlog is cleared by then is not yet known." }); continue; }
+    if (attr === "backlogs" && backlogAtJoining && cr.value === 0 && /\b(?:at the time of|before|by|on or before) (?:the )?joining\b/i.test(docs.find((x) => x.id === cr.docId)?.text ?? "") && typeof f.value === "number" && f.value > 0) { results.push({ ...base, status: "missing", value: show(f.value, attr) + " now", factIds: [f.docId], note: "The rule applies at joining; whether the backlog is cleared by then is not yet known." }); continue; }
     if (attr === "cgpa" && cr.upToSem && f.sem && f.sem < cr.upToSem) {
       results.push({ ...base, status: "missing", value: show(f.value, attr) + " (through semester " + f.sem + ")", factIds: [f.docId], note: "The rule needs the CGPA through semester " + cr.upToSem + "; the record stops at semester " + f.sem + "." });
       continue;

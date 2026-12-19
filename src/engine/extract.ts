@@ -167,7 +167,7 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
   };
   for (const clause of splitClauses(text)) {
     const c = clause;
-    if (/\b(is|are) not (?:considered|counted|relevant|required|applicable)\b|\bnot a (?:criterion|requirement)\b|\bdoes not matter\b|\bno (?:cgpa|minimum) (?:requirement|cut-?off)\b/i.test(c) && !/\bmust|required|minimum\b/i.test(c.replace(/not required/i, ""))) continue;
+    { const cn = c.replace(/\([^)]*\)/g, " "); if (/\b(is|are) not (?:considered|counted|relevant|required|applicable)\b|\bnot a (?:criterion|requirement)\b|\bdoes not matter\b|\bno (?:cgpa|minimum) (?:requirement|cut-?off)\b/i.test(cn) && !/\bmust|required|minimum\b/i.test(cn.replace(/not required/i, ""))) continue; }
     const parts = splitParts(c);
     const numericAttr = (attr: Attr, rx: RegExp, ok: (n: Num) => boolean, defOp: Op) => {
       if (rx.test(c)) { const mv = c.match(/\b(?:now\s+)?(?:relaxed|lowered|raised|revised|reduced|increased|changed|amended|updated|set)\s+(?:it\s+)?to\s+(\d+(?:\.\d+)?)/i) || c.match(/\bfrom\s+(\d+(?:\.\d+)?)\s*%?\s*to\s+(\d+(?:\.\d+)?)/i); if (mv) { const v = parseFloat(mv[mv.length - 1]); if (ok({ v, i: 0, raw: "", pct: PCT_ATTRS.has(attr) })) { add(attr, ">=", v, c); return; } } }
@@ -209,7 +209,7 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
     numericAttr("attendance", RX.attendance, (n) => n.v > 1 && n.v <= 100, ">=");
     { const sm = RX.attendance.test(c) && c.match(/\b(?:semester|sem)\s*([IVX]{1,4}|\d{1,2})\b/i); const cr = out.find((x) => x.attr === "attendance"); if (sm && cr && cr.text === c) (cr as any).sem = romanOrInt(sm[1]); }
     const pctOk = (n: Num) => (n.pct || n.v > 10) && n.v <= 100;
-    const orDiploma = /\b(or|\/)\s*diploma\b/i.test(c);
+    const orDiploma = /\b(or|\/)\s*diploma\b/i.test(c) || /\bOR\b[^.;]{0,10}\bdiploma\b/i.test(c);
     // "60% or 6.5 CGPA in degree": one requirement with two ways to meet it
     { const om = c.match(/\b(\d+(?:\.\d+)?)\s*%\s*(?:aggregate\s*|marks\s*)?(?:or|\/)\s*(?:a\s+)?(?:cgpa\s*(?:of\s*)?)?\d+(?:\.\d+)?\s*(?:cgpa|cgpi)?\b/i) || c.match(/\bcgpa\b[^.;]{0,20}\d+(?:\.\d+)?\s*(?:or|\/)\s*(\d+(?:\.\d+)?)\s*%/i); const cr = out.find((x) => x.attr === "cgpa"); if (om && cr) (cr as any).altPct = parseFloat(om[1]); }
     if (!/\b\d+(?:\.\d+)?\s*%\s*(?:aggregate\s*|marks\s*)?(?:or|\/)\s*(?:a\s+)?(?:cgpa\s*(?:of\s*)?)?\d+(?:\.\d+)?\s*(?:cgpa|cgpi)?\b/i.test(c) && !/\bcgpa\b[^.;]{0,20}\d+(?:\.\d+)?\s*(?:or|\/)\s*\d+(?:\.\d+)?\s*%/i.test(c)) numericAttr("ug", RX.ug, pctOk, ">=");
@@ -490,6 +490,10 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
   }
   if (!out.some((f) => f.attr === "ug") && /\b(graduation|degree|ug|b\.?\s?com|b\.?\s?sc|bca|ba)\b[^.]{0,20}\b(marksheet|mark sheet|marks|result|percentage|aggregate)\b/i.test(doc.title)) { const ps = numbersIn(doc.text).filter((n) => n.pct && n.v <= 100); if (ps.length === 1) out.push({ attr: "ug", value: ps[0].v, docId: doc.id, text: doc.text }); }
   if (!out.some((f) => f.attr === "gap")) { const t = doc.title + ". " + doc.text; const py = t.match(/\b(?:12th|xii|class 12|puc|hsc|intermediate|higher secondary)\b[^.]{0,40}?\b(20[0-4]\d|19\d\d)\b/i); const ay = t.match(/\b(?:admission|admitted|joined|enrolled)\b[^;]{0,30}?\b(20[0-4]\d)\b/i) || t.match(/\b(20[0-4]\d)\b[^.;]{0,10}\b(?:admission|admitted|joined)\b/i); if (py && ay && +ay[1] >= +py[1]) out.push({ attr: "gap", value: +ay[1] - +py[1], docId: doc.id, text: t }); }
+  // a supplementary / re-exam whose result is awaited: the backlog position is not known yet
+  { const t = doc.title + ". " + doc.text; if (!out.some((f) => f.attr === "backlogs") && /\b(supplementary|re-?exam\w*|backlogs?|atkt|kts?|arrears?|re-?appear\w*)\b/i.test(t) && /\bresults?\s*(?:[:=-]\s*|is\s+|are\s+)?(?:awaited|pending|not (?:yet )?(?:declared|out|published)|due|expected)\b/i.test(t) && !(hints.skipClause && hints.skipClause(t))) out.push({ attr: "backlogs", value: "unknown", docId: doc.id, text: t.slice(0, 200) }); }
+  // a CGPA put under revision or barred from use: no usable CGPA
+  { const t = doc.title + ". " + doc.text; if (/\b(?:cgpa|cpi|gpa)\b[^.]{0,80}\b(?:under revision|shall not be used|not to be used|cannot be used|should not be used|stands? suspended|kept in abeyance|on hold|is being revised|to be revised)\b/i.test(t)) { const i = out.findIndex((f) => f.attr === "cgpa"); const f = { attr: "cgpa" as Attr, value: "unknown" as const, docId: doc.id, text: t.slice(0, 200) }; if (i < 0) out.push(f); else out[i] = f; } }
   // a result withheld for the student: the CGPA and backlog position are not known
   { const t = doc.title + ". " + doc.text; const lines = t.split(/\n/).filter((l) => /\b(?:RW|result withheld|withheld|result (?:kept )?(?:on hold|in abeyance)|result not declared)\b/.test(l) || /\bresult\s*(?:is\s*)?withheld\b/i.test(l));
     for (const l of lines) { if (hints.skipClause && hints.skipClause(l)) continue; if (/\b(cgpa|cpi|sgpa)\b[^\n]{0,10}\d/i.test(l) || /\b(?:now|since|subsequently|later)\s+(?:declared|released|published)\b|\bdeclared\s*(?::\s*)?(?:pass|fail)/i.test(l) || /\b\d{1,2}\s+(?:active\s+|live\s+)?(?:backlogs?|arrears?|kts?)\b/i.test(l)) continue; for (const a of ["cgpa", "backlogs"] as Attr[]) { const i = out.findIndex((f) => f.attr === a); const f = { attr: a, value: "unknown" as const, docId: doc.id, text: l.trim() }; if (i < 0) out.push(f); else if (out[i].value !== "unknown" && out[i].docId === doc.id) out[i] = f; } break; } }
