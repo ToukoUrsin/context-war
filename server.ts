@@ -28,6 +28,9 @@ async function readBody(req: Request): Promise<unknown> {
 Bun.serve({
   port: PORT,
   hostname: "0.0.0.0",
+  maxRequestBodySize: 32 * 1024 * 1024,
+  idleTimeout: 30,
+  error(e) { return json({ error: "internal error: " + String((e as Error)?.message ?? e).slice(0, 200) }, 500); },
   async fetch(req) {
     const url = new URL(req.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
@@ -36,7 +39,8 @@ Bun.serve({
     if (path === "/api/context-war" || path === "/context-war" || path === "/api/context_war") {
       if (req.method === "GET") return json(USAGE);
       if (req.method !== "POST") return json({ error: "use POST" }, 405);
-      const body = await readBody(req);
+      let body: unknown;
+      try { body = await readBody(req); } catch { return json({ error: "the request body could not be read", ...USAGE }, 400); }
       if (typeof body === "string") return json({ error: "the request body is not valid JSON", ...USAGE }, 400);
       const r = answer(body);
       if (!r.evidence.length) return json({ case_id: r.case_id, error: "no documents found in the request", ...USAGE }, 400);
