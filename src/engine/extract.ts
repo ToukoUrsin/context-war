@@ -356,7 +356,8 @@ function correctedNumber(c: string, nums: Num[]): Num | undefined {
 export interface Hints { subjects: { name: string; code?: string }[]; certKeys: string[]; skipClause?: (c: string) => boolean }
 export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = { subjects: [], certKeys: [] }): Fact[] {
   const out: Fact[] = [];
-  const text = wordsToNumbers(doc.title + ". " + doc.text).replace(/\s*\|\s*/g, ": ");
+  // "1,197 of 1,624 sessions", "352/600": the percentage the rule compares
+  const text = wordsToNumbers(doc.title + ". " + doc.text).replace(/\s*\|\s*/g, ": ").replace(/(?<![\d.\/-])(\d{1,3}(?:,\d{3})*|\d+)(\.\d+)?\s*(?:\/|out of|of)\s*(\d{1,3}(?:,\d{3})*|\d+)(?![\d\/.-])(?!\s*%)/gi, (m, a: string, ad: string | undefined, b: string) => { const x = parseFloat(a.replace(/,/g, "") + (ad ?? "")), y = parseFloat(b.replace(/,/g, "")); if (!(y >= 100 && y <= 5000 && x <= y && x >= 0.2 * y) || /^(?:19|20)\d\d$/.test(b)) return m; return m + " (" + (Math.floor((x / y) * 10000) / 100) + "%)"; });
   const add = (attr: Attr, value: Fact["value"], c: string) => { const i = out.findIndex((f) => f.attr === attr); const f = { attr, value, docId: doc.id, text: c }; if (i < 0) out.push(f); else if (isCorrection || (attr === "backlogs" && /\b(current(?:ly)?|now|at present)\b/i.test(c) && !/\b(current(?:ly)?|now|at present)\b/i.test(out[i].text))) out[i] = f; };
   let lastNumAttr: Attr | null = null;
   for (const c of splitClauses(text)) {
@@ -514,6 +515,12 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
   { const head = doc.title + " " + doc.text.slice(0, 60); const a: Attr | null = /\b(aissce|class (?:xii|12)|12th|hsc|senior secondary)\b/i.test(head) ? "twelfth" : /\b(aisse|class (?:x|10)\b|10th|ssc|sslc|secondary school)\b/i.test(head) ? "tenth" : null;
     const cg = a && !/\b(b\.?\s?tech|b\.?\s?e\.?|degree|semester|sem\b)\b/i.test(doc.text) ? doc.text.match(/\b(?:cgpa|gpa)\b\s*[:=-]?\s*(\d{1,2}(?:\.\d{1,2})?)\b/i) : null;
     if (a && cg && +cg[1] <= 10 && !out.some((f) => f.attr === a)) { for (let i = out.length - 1; i >= 0; i--) if (out[i].attr === "cgpa") out.splice(i, 1); out.push({ attr: a, value: +cg[1], docId: doc.id, text: doc.title + ": " + cg[0], cgpaScale: true } as any); } }
+  // attendance: "conducted 1,624 / attended 1,197", or a heading "attendance" over one line per student
+  if (!out.some((f) => f.attr === "attendance") && /\battendance\b/i.test(doc.title + " " + doc.text.slice(0, 120))) {
+    const held = doc.text.match(/\b(?:conducted|held|delivered|total (?:sessions|lectures|classes|periods|hours))\b[^\d\n]{0,20}([\d,]{2,7})/i), att = doc.text.match(/\b(?:attended|present)\b[^\d\n]{0,15}([\d,]{2,7})/i);
+    if (held && att) { const y = +held[1].replace(/,/g, ""), x = +att[1].replace(/,/g, ""); if (y > 0 && x <= y) out.push({ attr: "attendance", value: Math.floor((x / y) * 1000) / 10, docId: doc.id, text: held[0] + "; " + att[0] }); }
+    else for (const line of doc.text.split("\n")) { const pm = line.match(/(\d{2,3}(?:\.\d{1,2})?)\s*%/g); if (!pm || pm.length !== 1 || /\b(?:required|minimum|at least|cut-?off)\b/i.test(line)) continue; if (hints.skipClause && hints.skipClause(line)) continue; if (!/\d{5,}|[A-Z][a-z]+\s+[A-Z]/.test(line)) continue; out.push({ attr: "attendance", value: parseFloat(pm[0]), docId: doc.id, text: line.trim() }); break; }
+  }
   // a record headed "CGPA - <student>" whose body gives the number
   if (!out.some((f) => f.attr === "cgpa") && /\b(cgpa|cpi|cgpi|grade statement|grade card|transcript)\b/i.test(doc.title) && !/\b(class|10th|12th|ssc|hsc|sslc|diploma)\b/i.test(doc.title)) { const m = doc.text.match(/(?<![\d.\/-])(\d{1,2}\.\d{1,2})(?![\d.\/-]|\s*%)/); if (m && +m[1] <= 10 && !(hints.skipClause && hints.skipClause(doc.text))) out.push({ attr: "cgpa", value: +m[1], docId: doc.id, text: doc.title + ": " + m[0] }); }
   // a mark sheet named in its heading ("SSLC mark sheet", "Diploma final statement"): the percentage in its body is that mark

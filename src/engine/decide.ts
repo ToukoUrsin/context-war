@@ -204,7 +204,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     if (hasFirst && (hasLast || !last)) return "target";
     if (hasFirst && last) {
       // surname written as an initial ("Lakshmi Prasanna R.", "K. Harini")
-      if (new RegExp("\\b" + escapeRx(first) + "(?:\\s+[A-Z][a-z]+)?\\s+" + last[0] + "\\.(?![a-z])|\\b" + last[0] + "\\.\\s*" + escapeRx(first) + "\\b").test(d.full)) return "target";
+      if (new RegExp("\\b" + escapeRx(first) + "(?:\\s+[A-Z][a-z]+)?\\s+" + last[0] + "(?:\\.|(?![A-Za-z]))|\\b" + last[0] + "\\.\\s*" + escapeRx(first) + "\\b", "i").test(d.full) && !new RegExp("\\b" + escapeRx(first) + "\\s+" + last[0] + "[a-z]", "i").test(d.full.replace(new RegExp("\\b" + escapeRx(first) + "\\s+" + escapeRx(last), "gi"), ""))) return "target";
       const m = [...d.full.matchAll(new RegExp("\\b" + escapeRx(first) + "\\s+([A-Z][a-z]+)", "g"))].map((x) => x[1]);
       if (m.length && m.every((w) => w !== last && !["Has", "Is", "Was", "The", "And", "Cleared", "Scored", "Got", "Had", "Holds", "Did"].includes(w))) return "other";
       return "target";
