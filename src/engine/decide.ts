@@ -20,12 +20,15 @@ const FINAL = /\b(final|approved|ratified|published|notified|current|effective|c
 const CORRECTION = /\b(supplementary (?:exam(?:ination)?|result)s?[^.]{0,60}\b(?:cleared|passed)|(?:cleared|passed)[^.]{0,60}\bsupplementary|update to|official update|superseding|supersedes|reset to|revoked|rescinded|withdrawn|correction|corrected|corrigendum|errat\w*|amend\w*|rectif\w*|revised (?:record|entry|transcript|marks?|grade|cgpa|result)|updated (?:record|entry|transcript|marks?|grade|cgpa|result)|re-?evaluat\w*|revaluat\w*|supersed\w*|replaces|in place of|instead of|wrongly|incorrectly|clerical error|typo|data entry error|should (?:read|have been))\b/i;
 const POLICY_HINT = /\b(polic(?:y|ies)|criteria|eligibility|circular|notice|notification|guidelines?|rules?|job description|jd|drive (?:details|requirements|announcement)|hiring (?:criteria|requirements)|recruitment (?:drive|notice))\b/i;
 
-const STOP = new Set(["Does", "Do", "Is", "Are", "Can", "Could", "Should", "Will", "Would", "May", "Might", "Has", "Have", "Was", "Were", "The", "A", "An", "For", "To", "Of", "In", "On", "At", "By", "And", "Or", "Not", "Which", "What", "Who", "Whether", "Check", "Please", "Tell", "Decide", "Determine", "Verify", "Confirm", "Student", "Students", "Drive", "Placement", "Campus", "Company", "Eligible", "Eligibility", "Qualify", "Qualifies", "Apply", "Sit", "Interview", "Round", "Final", "Policy", "Record", "Records", "CGPA", "GPA", "Mr", "Ms", "Mrs", "Dr", "Miss", "I", "Given", "Based", "As", "Per", "B", "Tech", "Ltd", "Pvt", "Inc", "Technologies", "Solutions", "Labs", "Systems", "Software", "Services", "Corp", "Group", "Hiring", "Recruitment", "Program", "Programme", "Batch", "Branch", "Dec", "Jan", "Feb", "Mar", "Apr", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "December", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "SDE", "Engineer", "Analyst", "Role", "Intern", "Internship", "Trainee", "Graduate", "Associate", "Developer", "Under", "With", "From", "This", "That", "If", "Then", "Into", "Their", "His", "Her", "Cell", "Office", "Section", "Exam", "Registrar", "Department", "College", "Institute", "University", "Team", "Committee", "Notice", "Allow", "Let", "Officer", "Coordinator", "Board", "Status", "Ok", "Okay", "Eligible?"]);
+const STOP = new Set(["Does", "Do", "Is", "Are", "Can", "Could", "Should", "Will", "Would", "May", "Might", "Has", "Have", "Was", "Were", "The", "A", "An", "For", "To", "Of", "In", "On", "At", "By", "And", "Or", "Not", "Which", "What", "Who", "Whether", "Check", "Please", "Tell", "Decide", "Determine", "Verify", "Confirm", "Student", "Students", "Drive", "Placement", "Campus", "Company", "Eligible", "Eligibility", "Qualify", "Qualifies", "Apply", "Sit", "Interview", "Round", "Final", "Policy", "Record", "Records", "CGPA", "GPA", "Mr", "Ms", "Mrs", "Dr", "Miss", "I", "Given", "Based", "As", "Per", "B", "Tech", "Ltd", "Pvt", "Inc", "Technologies", "Solutions", "Labs", "Systems", "Software", "Services", "Corp", "Group", "Hiring", "Recruitment", "Program", "Programme", "Batch", "Branch", "Dec", "Jan", "Feb", "Mar", "Apr", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "December", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "SDE", "Engineer", "Analyst", "Role", "Intern", "Internship", "Trainee", "Graduate", "Associate", "Developer", "Under", "With", "From", "This", "That", "If", "Then", "Into", "Their", "His", "Her", "No", "Reg", "Roll", "Regd", "Cell", "Office", "Section", "Exam", "Registrar", "Department", "College", "Institute", "University", "Team", "Committee", "Notice", "Allow", "Let", "Officer", "Coordinator", "Board", "Status", "Ok", "Okay", "Eligible?"]);
 function personTokens(q: string): string[] {
   return [...q.matchAll(/\b([A-Z][a-z]+(?:[-'][A-Z]?[a-z]+)?)\b/g)].map((m) => m[1]).filter((w) => !STOP.has(w));
 }
 function rollNumbers(s: string): string[] {
-  return [...s.matchAll(/\b(\d{2}[A-Z]{2,4}\d{2,4}|[A-Z]{2,4}\d{3,6}|\d{4}[A-Z]{2,4}\d{2,4}|\d{2}-\d{3,5}|[A-Z]\d{6,9})\b/gi)].map((m) => m[1].toUpperCase());
+  // roll / registration numbers (21CS031, SIT23CS014, MCA25-031, 2022B0417, 21-0417); course codes like EC302 or CS3602 are not rolls
+  const out = [...s.matchAll(/\b((?:[A-Z]{2,4}-?)?\d{2}[A-Z]{2,4}-?\d{2,4}|\d{4}[A-Z]{1,4}\d{2,4}|\d{2}-\d{3,5}|[A-Z]\d{6,9}|[A-Z]{2,4}\d{2}-\d{3})\b/gi)].map((m) => m[1].toUpperCase());
+  for (const m of s.matchAll(/\b(?:roll|reg(?:istration)?|enrol(?:l)?ment|usn)\b\.?\s*(?:no\b\.?|number\b|#)?\s*[:#-]?\s*(?=[A-Z0-9-]*\d)([A-Z0-9][A-Z0-9-]{3,})\b/gi)) out.push(m[1].toUpperCase());
+  return [...new Set(out)];
 }
 function escapeRx(s: string): string { return s.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&"); }
 function mentions(doc: Doc, name: string): boolean { return new RegExp("\\b" + escapeRx(name) + "\\b", "i").test(doc.full); }
@@ -150,7 +153,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   const studentLabel = studentTokens.join(" ") || qRolls.join(" ") || "the student";
   const driveLabel = scored.filter((x) => x !== studentRun && (x.s >= 0 || rollOnly)).map((x) => x.r.words.join(" ")).join(", ") || "the drive";
 
-  const ORGW = /^(Exam|Cell|Office|Registrar|Placement|Training|Academic|Section|Controller|University|College|Institute|Department|Notice|Policy|Final|Draft|Drive|Record|Records|Transcript|Marksheet|Grade|Card|Sheet|Statement|Certificate|Email|Message|Chat|Note|Status|Profile|Verified|Official|Correction|Update|Addendum|Circular|Criteria|Eligibility|Backlog|Backlogs|Arrear|Arrears|Attendance|Register|Summary|Result|Results|Class|Semester|Sem|Batch|Branch|Technologies|Labs|Systems|Solutions|Software|Analytics|Networks|Bank|Consulting|Consultancy|Motors|Cloud|Pharma|Health|Energy|Infra|Logistics|Dear|Respected|Hi|Hello|Board|Anna|Mumbai|CBSE|ICSE|State|Pre|Placement)$/;
+  const ORGW = /^(Exam|Cell|Office|Registrar|Placement|Training|Academic|Section|Controller|University|College|Institute|Department|Notice|Policy|Final|Draft|Drive|Record|Records|Transcript|Marksheet|Grade|Card|Sheet|Statement|Certificate|Email|Message|Chat|Note|Status|Profile|Verified|Official|Correction|Update|Addendum|Circular|Criteria|Eligibility|Backlog|Backlogs|Arrear|Arrears|Attendance|Register|Summary|Result|Results|Class|Semester|Sem|Batch|Branch|Technologies|Labs|Systems|Solutions|Software|Analytics|Networks|Bank|Consulting|Consultancy|Motors|Cloud|Pharma|Health|Energy|Infra|Logistics|Dear|Respected|Hi|Hello|Board|Anna|Mumbai|CBSE|ICSE|State|Pre|Placement|Mechanical|Engineering|Computer|Science|Electronics|Communication|Civil|Information|Technology|Electrical|Chemical|Production|Aerospace|Instrumentation|Metallurgy|Textile|Biotechnology|Data|Artificial|Intelligence|Machine|Learning|Master|Bachelor|Applications|Engineer|Trainee|Graduate|January|February|March|April|May|June|July|August|September|October|November|December)$/;
   const personPairs = (s: string) => [...s.matchAll(/\b([A-Z][a-z]{1,})\s+([A-Z][a-z]{1,}|[A-Z]\.?)(?=\s*(?:\(|,|-|:|'s|\s+(?:has|had|is|was|transcript|backlogs?|grade|marksheet|record|cgpa|status)\b))/g)].map((m) => [m[1], m[2].replace(".", "")]).filter(([a, b]) => !STOP.has(a) && !ORGW.test(a) && !ORGW.test(b) && !driveTokens.includes(a));
   const aboutTargetByName = (d: Doc): "target" | "other" | "none" => {
     if (qRolls.some((r) => d.full.toUpperCase().includes(r))) return "target";
@@ -186,7 +189,11 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
 
   // ----- governing policy -----
   const policyDocs = docs.filter((d) => isPolicyDoc.get(d.id) && !unofficial.has(d.id));
-  const relevantPolicies = policyDocs.filter((d) => !driveTokens.length || driveTokens.some((t) => mentions(d, t)));
+  const mentionsCase = (d: Doc, t: string) => new RegExp("\\b" + escapeRx(t) + "\\b").test(d.full);
+  let relevantPolicies = policyDocs.filter((d) => !driveTokens.length || driveTokens.some((t) => mentionsCase(d, t)));
+  if (!relevantPolicies.length && driveTokens.length) relevantPolicies = policyDocs.filter((d) => driveTokens.some((t) => mentions(d, t)));
+  // a drive circular "subject to the Placement Policy": the general placement policy governs too
+  if (relevantPolicies.some((d) => /\b(?:subject to|as per|governed by|under)\s+(?:the\s+)?(?:college'?s?\s+|institute'?s?\s+)?placement policy\b/i.test(d.text))) for (const d of policyDocs) if (/\bplacement policy\b/i.test(d.title) && !relevantPolicies.includes(d)) relevantPolicies.push(d);
   // a named drive with no matching policy: only policies that name no company at all may stand in
   const namesSomeDrive = (d: Doc) => /\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s+(?:Technologies|Tech|Labs|Systems|Solutions|Software|Analytics|Networks|Bank|Finance|Motors|Consulting|Digital|Infotech|Industries|Foods|Pharma|Capital|Energy|Retail|Logistics|Cloud|Infra|Health|Instruments|Aerospace|Structures|Semiconductors)\b/.test(d.full) || /\b(drive|recruit\w*|hiring)\b/i.test(d.full) && /\b[A-Z][a-z]{3,}\b(?=\s+(?:drive|will|is hiring|recruit))/.test(d.full);
   const pool = relevantPolicies.length ? relevantPolicies : driveTokens.length ? policyDocs.filter((d) => !namesSomeDrive(d)) : policyDocs;
@@ -245,12 +252,15 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   type FactRec = Fact & { correction: boolean; order: number; date: number | null; about: "target" | "other" | "none" };
   const facts: FactRec[] = [];
   const correctionIds = new Set<string>();
+  const knownOthers = new Set<string>();
+  for (const d of docs) for (const m of d.full.matchAll(/\b([A-Z][a-z]+)\s+([A-Z][a-z]+)\s*(?:\(|,\s*roll)/g)) if (!(studentTokens[0] === m[1] && (studentTokens.length === 1 || studentTokens[studentTokens.length - 1] === m[2]))) knownOthers.add(m[1] + " " + m[2]);
   const otherInClause = (c: string) => {
     if (!studentTokens.length && !qRolls.length && linkedRolls.size === 0) return false;
-    const mine = studentTokens.some((t) => new RegExp("\\b" + escapeRx(t) + "\\b").test(c)) || [...linkedRolls].some((r) => c.toUpperCase().includes(r));
+    const has = (t: string) => new RegExp("\\b" + escapeRx(t) + "\\b").test(c);
+    const mine = (studentTokens.length > 0 && has(studentTokens[0]) && (studentTokens.length === 1 || has(studentTokens[studentTokens.length - 1]))) || [...linkedRolls].some((r) => c.toUpperCase().includes(r));
     if (mine) return false;
     const rs = rollNumbers(c); if (rs.length && linkedRolls.size && !rs.some((r) => linkedRolls.has(r))) return true;
-    return personPairs(c).length > 0 && studentTokens.length > 0;
+    return studentTokens.length > 0 && personPairs(c).some(([a, b]) => knownOthers.has(a + " " + b));
   };
   const hints = { skipClause: otherInClause, subjects: [...criteria.values()].filter((c) => c.subject).map((c) => c.subject!), certKeys: [...criteria.values()].filter((c) => c.certKey).map((c) => c.certKey!) };
   for (const d of docs) {

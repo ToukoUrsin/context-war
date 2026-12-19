@@ -88,7 +88,7 @@ export function branchesIn(s: string): string[] {
 interface Num { v: number; i: number; raw: string; pct: boolean; }
 function numbersIn(s: string): Num[] {
   const out: Num[] = [];
-  const rx = /(?<![\w./-])(?<!(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s)(\d{1,4}(?:\.\d+)?)(?![A-Za-z]{1,4}\d)(?![\d])(?!(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))(\s*%|\s*percent\b|\s*per cent\b)?(?:\s*\/\s*(10|100|4)(?:\.0+)?)?/gi;
+  const rx = /(?<![\w./-])(?<!(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s)(\d{1,4}(?:\.\d+)?)(?![A-Za-z]{1,4}\d)(?![\d])(?!(?:st|nd|rd|th)\b)(?!(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))(\s*%|\s*percent\b|\s*per cent\b)?(?:\s*\/\s*(10|100|4)(?:\.0+)?)?/gi;
   let m: RegExpExecArray | null;
   while ((m = rx.exec(s))) out.push({ v: parseFloat(m[1]), i: m.index, raw: m[0], pct: !!m[2] || m[3] === "100" });
   return out;
@@ -97,7 +97,7 @@ function numbersIn(s: string): Num[] {
 // choose the number that belongs to a keyword: skip semester/year/ref numbers, prefer the first one after the keyword
 const NOT_VALUE_BEFORE = /(sem(?:ester)?|year|yr|batch|class|std|standard|roll|ref|no\.?|#|part|phase|round|level|version|v|section|sec|after|till|until)\s*$/i;
 export function pickNum(c: string, kwi: number, ok: (n: Num) => boolean, preferPct = false): Num | undefined {
-  const all = numbersIn(c).filter(ok).filter((n) => !NOT_VALUE_BEFORE.test(c.slice(Math.max(0, n.i - 12), n.i)) || /(?:cgpa|gpa|of|:)\s*$/i.test(c.slice(Math.max(0, n.i - 8), n.i)) && !/(sem(?:ester)?|year|batch|class|roll|ref)\s*(of\s*)?$/i.test(c.slice(Math.max(0, n.i - 14), n.i)));
+  const all = numbersIn(c).filter(ok).filter((n) => (preferPct && n.pct) || !NOT_VALUE_BEFORE.test(c.slice(Math.max(0, n.i - 12), n.i)) || /(?:cgpa|gpa|of|:)\s*$/i.test(c.slice(Math.max(0, n.i - 8), n.i)) && !/(sem(?:ester)?|year|batch|class|roll|ref)\s*(of\s*)?$/i.test(c.slice(Math.max(0, n.i - 14), n.i)));
   if (!all.length) return undefined;
   if (preferPct && all.some((n) => n.pct)) { const p = all.filter((n) => n.pct); const pa = p.filter((n) => n.i >= kwi); return pa.length ? pa[0] : p.sort((a, b) => Math.abs(a.i - kwi) - Math.abs(b.i - kwi))[0]; }
   const after = all.filter((n) => n.i >= kwi);
@@ -422,7 +422,7 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
     if (RX.placed.test(c)) {
       if (/\b(unplaced|not (?:yet )?placed|no (?:job )?offers?|has not (?:received|accepted) any offer|without an? offer|not holding|does not hold|doesn't hold)\b/i.test(c)) add("placed", false, c);
       else if (/\b(withdrawn|revoked|rescinded|cancelled|declined)\b/i.test(c)) add("placed", false, c);
-      else { const lpa = c.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?|l\.p\.a)/i) ?? text.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?|l\.p\.a)/i); out.filter((f) => f.attr === "placed").forEach(() => 0); add("placed", true, c); const f = out.find((x) => x.attr === "placed"); if (f && lpa) f.extra = parseFloat(lpa[1]); const cm = c.match(/\b(super[- ]dream|non-?dream|dream|regular|normal|mass)\b/i); if (f && cm) f.cat = cm[1].toLowerCase().replace(/[- ]/g, ""); }
+      else { const lpa = c.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?|l\.p\.a)/i) ?? text.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?|l\.p\.a)/i); out.filter((f) => f.attr === "placed").forEach(() => 0); add("placed", true, c); const f = out.find((x) => x.attr === "placed"); if (f && lpa) f.extra = parseFloat(lpa[1]); const cm = c.match(/\b(super[- ]dream|non-?dream|dream|regular|normal|mass|core)\b/i) ?? text.match(/\b(super[- ]dream|non-?dream|dream|regular|normal|mass|core)\b/i); if (f && cm) f.cat = cm[1].toLowerCase().replace(/[- ]/g, ""); }
     }
     if (/\b(date of birth|d\.?o\.?b|born on|born)\b/i.test(c)) { const d = parseDate(c); if (d) { add("age", 0, c); const f = out.find((x) => x.attr === "age")!; f.dob = d; f.value = "dob" as any; } }
     else if (/\b(aged|age|years old)\b/i.test(c)) { const n = pickNum(c, c.search(/\bage/i), (x) => x.v >= 15 && x.v <= 60 && Number.isInteger(x.v)); if (n) add("age", n.v, c); }
