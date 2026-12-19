@@ -510,6 +510,10 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
   }
   if (!out.some((f) => f.attr === "ug") && /\b(graduation|degree|ug|b\.?\s?com|b\.?\s?sc|bca|ba)\b[^.]{0,20}\b(marksheet|mark sheet|marks|result|percentage|aggregate)\b/i.test(doc.title)) { const ps = numbersIn(doc.text).filter((n) => n.pct && n.v <= 100); if (ps.length === 1) out.push({ attr: "ug", value: ps[0].v, docId: doc.id, text: doc.text }); }
   if (!out.some((f) => f.attr === "gap")) { const t = doc.title + ". " + doc.text; const py = t.match(/\b(?:12th|xii|class 12|puc|hsc|intermediate|higher secondary)\b[^.]{0,40}?\b(20[0-4]\d|19\d\d)\b/i); const ay = t.match(/\b(?:admission|admitted|joined|enrolled)\b[^;]{0,30}?\b(20[0-4]\d)\b/i) || t.match(/\b(20[0-4]\d)\b[^.;]{0,10}\b(?:admission|admitted|joined)\b/i); if (py && ay && +ay[1] >= +py[1]) out.push({ attr: "gap", value: +ay[1] - +py[1], docId: doc.id, text: t }); }
+  // a school certificate graded in CGPA (CBSE): a Class 10/12 grade on a 10-point scale, not the degree CGPA
+  { const head = doc.title + " " + doc.text.slice(0, 60); const a: Attr | null = /\b(aissce|class (?:xii|12)|12th|hsc|senior secondary)\b/i.test(head) ? "twelfth" : /\b(aisse|class (?:x|10)\b|10th|ssc|sslc|secondary school)\b/i.test(head) ? "tenth" : null;
+    const cg = a && !/\b(b\.?\s?tech|b\.?\s?e\.?|degree|semester|sem\b)\b/i.test(doc.text) ? doc.text.match(/\b(?:cgpa|gpa)\b\s*[:=-]?\s*(\d{1,2}(?:\.\d{1,2})?)\b/i) : null;
+    if (a && cg && +cg[1] <= 10 && !out.some((f) => f.attr === a)) { for (let i = out.length - 1; i >= 0; i--) if (out[i].attr === "cgpa") out.splice(i, 1); out.push({ attr: a, value: +cg[1], docId: doc.id, text: doc.title + ": " + cg[0], cgpaScale: true } as any); } }
   // a mark sheet named in its heading ("SSLC mark sheet", "Diploma final statement"): the percentage in its body is that mark
   for (const [a, rx] of [["tenth", RX.tenth], ["twelfth", RX.twelfth], ["diploma", RX.diploma]] as [Attr, RegExp][]) {
     if (out.some((f) => f.attr === a) || !rx.test(doc.title)) continue;
