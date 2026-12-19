@@ -478,7 +478,7 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
     if (!out.some((f) => f.attr === "branch") && !REQ_RX.test(c)) { const seg = c.split(/\s*[,;]\s*/).filter((s) => s.split(/\s+/).length <= 4 && branchesIn(s).length === 1 && !/\d/.test(s)); if (seg.length === 1 && /\b(cgpa|gpa|batch|backlogs?|arrears?|20\d\d|roll)\b/i.test(c)) add("branch", branchesIn(seg[0]), c); }
     if (!out.some((f) => f.attr === "branch") && !REQ_RX.test(c)) { const br = branchesIn(c); if (br.length === 1 && /,\s*[A-Z&]{2,5}\s*,|\(\s*[A-Z&]{2,5}\s*\)|^\s*[A-Z&]{2,5}\b|\b[A-Z&]{2,5}\s*,\s*(?:cgpa|batch|20\d\d)/.test(c)) add("branch", br, c); }
     // placed
-    if (RX.placed.test(c) && !(/\bplaced students status\b/i.test(c) && !/\b(is|was|has been|got|accepted|holds?|status\s*:)\b/i.test(c))) {
+    if ((RX.placed.test(c) || (/\b(?:offer|placement) (?:register|log|list|ledger)|acceptance (?:list|register)\b/i.test(doc.title) && /\baccepted\b/i.test(c))) && !(/\bplaced students status\b/i.test(c) && !/\b(is|was|has been|got|accepted|holds?|status\s*:)\b/i.test(c))) {
       if (/\b(?:pending verification|not (?:yet )?confirmed|under verification|awaiting confirmation|to be confirmed|status (?:is )?pending)\b/i.test(c)) add("placed", "unknown", c);
       else if (/\bno (?:accepted )?offers? (?:on record|accepted)?\b|\bhas no (?:accepted )?offer\b|\bholds no offer\b/i.test(c)) add("placed", false, c);
       else if (/\b(unplaced|not (?:yet )?placed|no (?:job )?offers?|has not (?:received|accepted) any offer|without an? offer|not holding|does not hold|doesn't hold)\b/i.test(c)) add("placed", false, c);

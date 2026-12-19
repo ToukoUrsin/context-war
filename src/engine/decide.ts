@@ -401,6 +401,8 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   }
   // an institutional order debarring the student from placements disqualifies even when the drive notice is silent
   if (!criteria.has("debarred") && governing.length) { const df = facts.find((f) => f.attr === "debarred" && f.value === true && f.about === "target" && !f.correction); if (df && !facts.some((f) => f.attr === "debarred" && f.value === false && f.about === "target" && (f.date ?? 0) >= (df.date ?? 0) && f.docId !== df.docId)) criteria.set("debarred", { attr: "debarred", op: "false", value: false, text: "institutional debarment order", docId: governing[governing.length - 1].id }); }
+  // a "1.5 times the offer held" rule takes the new drive's CTC from its own notice
+  { const pc = criteria.get("placed"); if (pc && pc.ratio != null && pc.ctc == null) for (const p of governing) { if (p.id === pc.docId) continue; const m = p.full.match(/\bctc\b[^.;]{0,20}?(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?)/i) || p.full.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?)/i); if (m) { criteria.set("placed", { ...pc, ctc: parseFloat(m[1]) }); break; } } }
   const results: CriterionResult[] = [];
   const pickFacts = (attr: Attr) => {
     let fs = facts.filter((f) => f.attr === attr && (!anyTarget || f.about === "target"));
