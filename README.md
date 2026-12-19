@@ -67,7 +67,7 @@ Measured on commit 4c0faf2 at 2026-12-19T05:45:15.857Z.
 
 The test packets are ours, not the organiser's: separate AI agents wrote and labelled them from the problem statement alone, each set committed before the reader first ran on it (prompts in [PROMPTS.md](PROMPTS.md)). Three tiers, from most to least trustworthy:
 
-- **Final** sets are written last and run once; the number is frozen in [`final.json`](final.json) with the reader commit it was measured on. Sets O and P were the first final pair (82.7 on reader 154eaa9); they were opened afterwards and are now building sets. A new final pair (Y and Z, in `tests/final/`) is run once at the end of the build.
+- **Final** sets are written last and run once; the number is frozen in [`final.json`](final.json) with the reader commit it was measured on. The first final pair, O and P, scored 82.7 (73.3% decisions) on reader 154eaa9; they were then opened and became building sets. The second pair, Y and Z (`tests/final/`), was written after that, never opened, and run once on reader 4c0faf2: that is the headline above.
 - **Held-out** sets (`tests/heldout/`, F and G) were never opened case by case, but their totals were read while choosing between fixes, so they are a validation number and read optimistic.
 - **Building** sets (`tests/cases/`) were read case by case while building, including every packet that judge and stranger agents found failing on the live URL.
 
