@@ -57,6 +57,7 @@ function isUnofficial(d: Doc): boolean {
   if (/\b(?:entered|filled|typed|uploaded|self-entered) by the (?:student|candidate|applicant)\b|\bsubmitted by\s*:?\s*(?:the\s+)?(?:student|candidate|applicant)\b|\b(?:typed|unattested|unsigned) copy\b|\bno erp reference\b|\bfrom\s*:\s*\S*@(?:student\.|gmail|yahoo|outlook|hotmail|rediffmail|icloud|proton)/i.test(d.full)) return true;
   const from = body.match(/^\W*from\s*:?\s*([^."\n:]{2,60}?)(?:\s+to\b|\.|:|"|$)/i);
   if (from && OFFICE.test(from[1]) && !/@(?:gmail|yahoo|outlook|hotmail|rediffmail|icloud|proton)\./i.test(d.full)) return false;
+  if (from && !OFFICE.test(from[1]) && (/^\s*(?:the\s+)?(?:student|candidate|applicant|parent)\b/i.test(from[1]) || /^\s*[A-Z][a-z]+(?:\s+[A-Z][a-z]+){0,2}\s*$/.test(from[1]))) return true;
   if (/@(?:gmail|yahoo|outlook|hotmail|rediffmail|icloud|proton)\.|\bpersonal (?:email|gmail|account|phone)\b|\b(?:sent|forwarded|posted|written|shared) by (?:the )?(?:student|candidate|applicant|[A-Z][a-z]+ [A-Z][a-z]+)\b(?![^.]{0,30}\b(?:office|cell|registrar|section)\b)/.test(d.full)) return true;
   if (/^\W*(?:message|email|e-mail|mail|chat|note|letter|whatsapp|sms)\s+(?:from|by)\s+(?!the\s+(?:registrar|exam|placement|training|accounts|academic|controller|dean|principal|tpo)\b)/i.test(d.title || body)) return true;
   if (UNOFFICIAL.test(head)) return true;
@@ -99,6 +100,8 @@ function policyScore(d: Doc): number {
   if (POLICY_HINT.test(d.full)) s += 3;
   else if (/\b(drive|recruitment|hiring)\b/i.test(d.title || d.text.slice(0, 90)) && /\b(final|criteria|eligib\w*|requirements?)\b/i.test(d.title + " " + d.type + " " + d.text.slice(0, 90))) s += 3;
   else if (/^\s*drive\s*:/im.test(d.text)) s += 3;
+  else if (/\bfinal\b/i.test(d.title + " " + d.text.slice(0, 80)) && criteriaFromPolicy(d).length >= 1) s += 2;
+  if (/\bmin(?:imum)?\.?\s+(?:cgpa|gpa|attendance|percentage|marks)\b/i.test(d.text)) s += 1;
   s += Math.min(crit * 2, 4);
   if (/\b(students?|candidates?|applicants?)\b[^.]{0,40}\b(must|should|need|required|eligible|allowed|with)\b/i.test(d.text)) s += 2;
   if (/\b(minimum|at least|cut-?off|or above|or higher|not below|no more than|at most|maximum|required|must|only)\b/i.test(d.text) || /\d\s*\+/.test(d.text) || /(?:>=|<=|\u2265|\u2264)\s*\d|\bmin(?:imum)?\.?\s+[a-z ]{0,20}:\s*\d|\bnot allowed\b/i.test(d.text)) s += 2;
@@ -209,12 +212,13 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   // policies for the named drive; when several match, keep those that match most of the drive's words ("Tarang Energy" vs "Tarang Retail")
   const driveWords = scored.filter((x) => x !== studentRun && (x.s >= 0 || rollOnly)).flatMap((x) => x.r.words).filter((w) => !/^(Drive|Campus|Placement|Final|Policy)$/i.test(w));
   let relevantPolicies = policyDocs.filter((d) => !driveTokens.length || driveTokens.some((t) => mentions(d, t)));
-  if (relevantPolicies.length > 1 && driveWords.length > 1) { const hits = (d: Doc) => driveWords.filter((w) => mentions(d, w)).length; const nd = relevantPolicies.filter((d) => !isDraft(d)); const mx = Math.max(...(nd.length ? nd : relevantPolicies).map(hits)); relevantPolicies = relevantPolicies.filter((d) => hits(d) >= mx); }
+  if (relevantPolicies.length > 1 && driveWords.length > 1) { const hits = (d: Doc) => driveWords.filter((w) => mentions(d, w)).length; const nd = relevantPolicies.filter((d) => !isDraft(d)); const mx = Math.max(...(nd.length ? nd : relevantPolicies).map(hits)); relevantPolicies = relevantPolicies.filter((d) => hits(d) >= mx || (/\b(addendum|corrigendum|amendment|notice of change)\b/i.test(d.full) && hits(d) >= Math.min(2, mx))); }
   // the institution's general placement policy (one student one job, etc.) governs every drive
   if (relevantPolicies.length) for (const d of policyDocs) if (/\b(?:placement|campus|recruitment)\s+(?:policy|rules|code of conduct)\b/i.test(d.title) && !relevantPolicies.includes(d) && !driveTokensAll.some((t) => false) && !/\b(?:drive|for the)\b[^.]{0,30}\b[A-Z][a-z]+\b/.test(d.title.replace(/placement policy/i, ""))) relevantPolicies.push(d);
   // a named drive with no matching policy: only policies that name no company at all may stand in
-  const namesSomeDrive = (d: Doc) => /\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s+(?:Technologies|Tech|Labs|Systems|Solutions|Software|Analytics|Networks|Bank|Finance|Motors|Consulting|Digital|Infotech|Industries|Foods|Pharma|Capital|Energy|Retail|Logistics|Cloud|Infra|Health|Instruments|Aerospace|Structures|Semiconductors)\b/.test(d.full) || /\b(drive|recruit\w*|hiring)\b/i.test(d.full) && /\b[A-Z][a-z]{3,}\b(?=\s+(?:drive|will|is hiring|recruit))/.test(d.full);
-  const pool = relevantPolicies.length ? relevantPolicies : driveTokens.length ? policyDocs.filter((d) => !namesSomeDrive(d)) : policyDocs;
+  const namesSomeDrive = (d: Doc) => /^\W*[A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)*\s*(?:eligibility|policy|drive|criteria|final|\u2014|-|:|\(|\|)/.test(d.title || d.text) && !/^\W*(?:final|draft|eligibility|policy|notice|circular|drive)\b/i.test(d.title || d.text) || /\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s+(?:Technologies|Tech|Labs|Systems|Solutions|Software|Analytics|Networks|Bank|Finance|Motors|Consulting|Digital|Infotech|Industries|Foods|Pharma|Capital|Energy|Retail|Logistics|Cloud|Infra|Health|Instruments|Aerospace|Structures|Semiconductors)\b/.test(d.full) || /\b(drive|recruit\w*|hiring)\b/i.test(d.full) && /\b[A-Z][a-z]{3,}\b(?=\s+(?:drive|will|is hiring|recruit))/.test(d.full);
+  let pool = relevantPolicies.length ? relevantPolicies : driveTokens.length ? policyDocs.filter((d) => !namesSomeDrive(d)) : policyDocs;
+  if (!pool.length && policyDocs.filter((d) => !isDraft(d)).length === 1) pool = policyDocs;   // one policy in the packet: it is the drive's policy
   const supersededIds = new Set<string>();
   let withdrawNotice: string | null = null;
   for (const d of pool) {
@@ -261,6 +265,8 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   for (const p of governing) { const cs: any = criteriaFromPolicy(p); if (cs._conv) criteriaFromPolicyConv.set(p.id, cs._conv); }
   let convDoc: { id: string; conv: [number, number] } | null = null;
   for (const d of docs) { if (unofficial.has(d.id)) continue; const f = d.full.match(/percentage(?:\s+equivalent)?\s*=\s*\(?\s*(?:cgpa|cgpi|gpa)\s*[-\u2212]\s*(\d+(?:\.\d+)?)\s*\)?\s*[x\u00d7*]\s*(\d+(?:\.\d+)?)/i) || d.full.match(/percentage(?:\s+equivalent)?\s*=\s*(?:cgpa|cgpi|gpa)\s*[x\u00d7*]\s*(\d+(?:\.\d+)?)/i); if (f) { convDoc = { id: d.id, conv: f.length === 3 ? [parseFloat(f[1]), parseFloat(f[2])] : [0, parseFloat(f[1])] }; break; } }
+  let noProvisional = false, backlogAtJoining = false;
+  for (const p of governing) { const cs: any = criteriaFromPolicy(p); if (cs._noProvisional) noProvisional = true; if (cs._backlogAtJoining) backlogAtJoining = true; }
   const criteria = new Map<Attr, Criterion>();
   const addedDegrees = new Set<string>();
   const rivals = new Map<Attr, Criterion[]>();   // equal-authority finals that disagree
@@ -320,7 +326,8 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   if (!criteria.has("debarred") && governing.length) { const df = facts.find((f) => f.attr === "debarred" && f.value === true && f.about === "target" && !f.correction); if (df && !facts.some((f) => f.attr === "debarred" && f.value === false && f.about === "target" && (f.date ?? 0) >= (df.date ?? 0) && f.docId !== df.docId)) criteria.set("debarred", { attr: "debarred", op: "false", value: false, text: "institutional debarment order", docId: governing[governing.length - 1].id }); }
   const results: CriterionResult[] = [];
   const pickFacts = (attr: Attr) => {
-    const fs = facts.filter((f) => f.attr === attr && (!anyTarget || f.about === "target"));
+    let fs = facts.filter((f) => f.attr === attr && (!anyTarget || f.about === "target"));
+    if (fs.some((f) => (f as any).provisional) && fs.some((f) => !(f as any).provisional && f.value !== "unknown")) fs = fs.filter((f) => !(f as any).provisional);
     if (!fs.length) return { status: "missing" as const, facts: [] as FactRec[] };
     const corrs = fs.filter((f) => f.correction);
     if (corrs.length) {
@@ -334,7 +341,10 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
       };
       const labelNo = (f: FactRec) => { const l = label(docOf(f)); return l ? +l[2] : 0; };
       corrs.sort((a, b) => (replacesOther(a, b) ? 1 : replacesOther(b, a) ? -1 : 0) || (a.date ?? 0) - (b.date ?? 0) || labelNo(a) - labelNo(b) || a.order - b.order);
-      return { status: "ok" as const, facts: [corrs[corrs.length - 1]] };
+      const top = corrs[corrs.length - 1];
+      const tied = corrs.filter((f) => f !== top && f.date != null && f.date === top.date && JSON.stringify(f.value) !== JSON.stringify(top.value) && !replacesOther(top, f) && !replacesOther(f, top) && labelNo(f) === labelNo(top));
+      if (tied.length) return { status: "conflict" as const, facts: [top, ...tied] };
+      return { status: "ok" as const, facts: [top] };
     }
     const vals = new Map<string, FactRec[]>();
     for (const f of fs) { const k = JSON.stringify(f.value); vals.set(k, [...(vals.get(k) ?? []), f]); }
@@ -378,6 +388,10 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
       continue;
     }
     if (attr === "attendance" && (cr as any).sem && f.sem && f.sem !== (cr as any).sem) { results.push({ ...base, status: "missing", value: show(f.value, attr) + " (semester " + f.sem + ")", factIds: [], note: "The rule needs semester " + (cr as any).sem + " attendance; the record is for semester " + f.sem + "." }); continue; }
+    if (attr === "cgpa" && !(f as any).scale4 && (cr as any).alt4 != null && (cr.value as number) <= 4) { results.push({ ...base, status: "missing", value: show(f.value, attr) + " (10-point)", factIds: [f.docId], note: "The policy uses a 4-point scale and the record a 10-point one." }); continue; }
+    if (attr === "cgpa" && (f as any).scale4) { const a4 = (cr as any).alt4; const ok = a4 != null && typeof f.value === "number" ? f.value >= a4 - 1e-9 : null; results.push({ ...base, rule: a4 != null ? rule + " (or " + a4 + "/4.0)" : rule, status: ok === null ? "missing" : ok ? "met" : "failed", value: f.value + "/4.0", factIds: [f.docId], note: ok === null ? "The record is on a 4-point scale and the policy gives no 4-point equivalent." : "" }); continue; }
+    if (attr === "cgpa" && noProvisional && (f as any).provisional) { results.push({ ...base, status: "missing", value: show(f.value, attr) + " (provisional)", factIds: [f.docId], note: "The policy accepts final results only; this CGPA is provisional." }); continue; }
+    if (attr === "backlogs" && backlogAtJoining && /\b(?:at the time of|before|by|on or before) (?:the )?joining\b/i.test(docs.find((x) => x.id === cr.docId)?.text ?? "") && typeof f.value === "number" && f.value > 0) { results.push({ ...base, status: "missing", value: show(f.value, attr) + " now", factIds: [f.docId], note: "The rule applies at joining; whether the backlog is cleared by then is not yet known." }); continue; }
     if (attr === "cgpa" && cr.upToSem && f.sem && f.sem < cr.upToSem) {
       results.push({ ...base, status: "missing", value: show(f.value, attr) + " (through semester " + f.sem + ")", factIds: [f.docId], note: "The rule needs the CGPA through semester " + cr.upToSem + "; the record stops at semester " + f.sem + "." });
       continue;
