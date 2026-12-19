@@ -40,7 +40,7 @@ const RX = {
   backlog: /\b(backlogs?|arrears?|a\.?t\.?k\.?t\.?s?|back[- ]?papers?|supplementar(?:y|ies)|re-?appears?|kts?|failed (?:subjects?|papers?|courses?))\b/i,
   backlogHistory: /\b((?:any |a )?history of (?:any )?(?:backlogs?|arrears?|kts?)|(?:backlog|arrear)s? history|(?:dead|cleared|past|previous|total|cumulative) (?:backlogs?|arrears?)|ever (?:had|failed)|any backlogs? (?:in the past|ever)|(?:backlogs?|arrears?) (?:at any (?:time|point)|ever))\b/i,
   attendance: /\battendance\b/i,
-  ug: /\b((?:b\.?\s?tech|b\.?\s?e|ug|graduation|degree|b\.?\s?sc|bca|b\.?\s?com|engineering)\s+(?:aggregate|percentage|marks|programme)|aggregate (?:percentage|marks|score)|aggregate up to|ug programme|ug aggregate)\b/i,
+  ug: /\b(aggregate(?=\s*(?:>=|≥|of|:|-)?\s*\d+(?:\.\d+)?\s*%)|graduation|(?:b\.?\s?tech|b\.?\s?e|ug|graduation|degree|b\.?\s?sc|bca|b\.?\s?com|engineering)\s+(?:aggregate|percentage|marks|programme)|aggregate (?:percentage|marks|score)|aggregate up to|ug programme|ug aggregate)\b/i,
   tenth: /\b(10th|tenth|class (?:x|10)\b|x(?:th)? (?:std|standard|class|board)|ssc|sslc|secondary school|matric(?:ulation)?)\b/i,
   twelfth: /\b(12th|twelfth|class (?:xii|12)\b|xii(?:th)?|hsc|higher secondary|intermediate|puc|pre-university|senior secondary)\b/i,
   diploma: /\bdiploma\b/i,
@@ -107,7 +107,7 @@ export function pickNum(c: string, kwi: number, ok: (n: Num) => boolean, preferP
 
 // ---------- comparators ----------
 export type Op = ">=" | ">" | "<=" | "<" | "==" | "in" | "notin" | "false" | "true";
-export interface Criterion { attr: Attr; op: Op; value: number | string[] | boolean; text: string; docId: string; extra?: number; byBranch?: Record<string, number>; upToSem?: number; soft?: boolean; append?: "add" | "remove"; ratio?: number; ctc?: number; minDob?: number; refDate?: number; subject?: { name: string; code?: string }; certKey?: string; }
+export interface Criterion { attr: Attr; op: Op; value: number | string[] | boolean; text: string; docId: string; extra?: number; byBranch?: Record<string, number>; upToSem?: number; soft?: boolean; append?: "add" | "remove"; ratio?: number; ctc?: number; minDob?: number; refDate?: number; subject?: { name: string; code?: string }; certKey?: string; conv?: [number, number]; cat?: string; }
 
 function comparatorFor(clause: string, kw: number, defaultOp: Op): Op {
   const c = clause.toLowerCase();
@@ -158,6 +158,7 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
     if (/\b(is|are) not (?:considered|counted|relevant|required|applicable)\b|\bnot a (?:criterion|requirement)\b|\bdoes not matter\b|\bno (?:cgpa|minimum) (?:requirement|cut-?off)\b/i.test(c) && !/\bmust|required|minimum\b/i.test(c.replace(/not required/i, ""))) continue;
     const parts = splitParts(c);
     const numericAttr = (attr: Attr, rx: RegExp, ok: (n: Num) => boolean, defOp: Op) => {
+      if (rx.test(c)) { const mv = c.match(/\b(?:now\s+)?(?:relaxed|lowered|raised|revised|reduced|increased|changed|amended|updated|set)\s+(?:it\s+)?to\s+(\d+(?:\.\d+)?)/i) || c.match(/\bfrom\s+(\d+(?:\.\d+)?)\s*%?\s*to\s+(\d+(?:\.\d+)?)/i); if (mv) { const v = parseFloat(mv[mv.length - 1]); if (ok({ v, i: 0, raw: "", pct: PCT_ATTRS.has(attr) })) { add(attr, ">=", v, c); return; } } }
       for (let pi = 0; pi < parts.length; pi++) {
         const p = parts[pi]; const m = p.match(rx); if (!m) continue;
         const kwi = m.index ?? 0;
@@ -200,6 +201,8 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
       const mb = p.match(RX.backlog); if (!mb) continue;
       const history = (RX.backlogHistory.test(p) || /\b(ever|even if (?:since )?cleared|at any (?:time|point)|in the past|including cleared|cleared or not)\b/i.test(c)) && !/\b(active|current|live|pending|standing|outstanding|uncleared)\b/i.test(p);
       const attr: Attr = history ? "backlog_history" : "backlogs";
+      const mt = c.match(/\b(?:more than|above|over|exceeding)\s+(\d+|one|two|three|four)\s+(?:active\s+|standing\s+|live\s+|pending\s+)?(?:backlogs?|arrears?|kts?)\b/i);
+      if (mt && (NEG_ELIG.test(c) || /\bno (?:student|candidate)s?\b/i.test(c) || /\bmay (?:not )?(?:register|apply|sit)\b/i.test(c))) { add(attr, "<=", /^\d+$/.test(mt[1]) ? +mt[1] : WORDNUM[mt[1].toLowerCase()], c); continue; }
       if (/\b(no|zero|nil|without|free of|clear of|not (?:have|carry) any|none)\b[^.,]{0,40}\b(backlogs?|arrears?|atkt|kt|back[- ]?papers?)/i.test(p) || /\b(backlogs?|arrears?)\b[^.]{0,25}\b(not (?:allowed|permitted|accepted)|disqualif\w*|must be (?:zero|nil|cleared|none)|should be (?:zero|nil|cleared|none)|: ?(?:0|nil|none|zero))\b/i.test(p) || /\ball (?:backlogs?|arrears?) (?:must|should) (?:be )?cleared\b/i.test(p) || /\bany (?:backlog|arrear)\b[^.]{0,40}\bdisqualif/i.test(c)) { add(attr, "<=", 0, c); continue; }
       if (/\b(with|having|carrying|who have|who has)\s+(?:any\s+)?(?:history of\s+)?(?:live|active|pending|standing|current|outstanding)?\s*(?:backlogs?|arrears?|kts?|atkts?)\b/i.test(p) && NEG_ELIG.test(c) && !/\d/.test(p.replace(/\b(?:kt|atkt)s?\b/gi, ""))) { add(attr, "<=", 0, c); continue; }
       const n = pickNum(p, 0, (x) => !x.pct && Number.isInteger(x.v) && x.v <= 20);
@@ -243,9 +246,12 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
       const cw = c.replace(/\b(double|twice)\b/gi, "2 times").replace(/\b(triple|thrice)\b/gi, "3 times");
       const ratio = cw.match(/\bat least\s*(\d+(?:\.\d+)?)\s*(?:x|times)\b/i) || cw.match(/(\d+(?:\.\d+)?)\s*(?:x|times)\s+(?:their|the|his|her)\s+(?:accepted |current |existing )?(?:offer|ctc|package)/i);
       if (ratio) { const ctc = c.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?)/i) || text.match(/\bctc\s*(?:of\s*)?(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?)/i) || text.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?)/i); add("placed", "false", false, c); const cr = out.find((x) => x.attr === "placed")!; cr.ratio = parseFloat(ratio[1]); if (ctc) cr.ctc = parseFloat(ctc[1]); }
+      else if (neg && /\bdream\b/i.test(c) && /\b(regular|non-?dream|normal)\b[^.]{0,60}\b(may|can|are allowed|eligible)\b/i.test(c) && !/\bsuper[- ]dream\b/i.test(c)) { add("placed", "false", false, c); out.find((x) => x.attr === "placed")!.cat = "dream"; }
+      else if (neg && /\bdream[- ]?(?:category|company|offer)\b/i.test(c) && !/\bnon-?dream\b[^.]{0,30}\bnot\b/i.test(c)) { add("placed", "false", false, c); out.find((x) => x.attr === "placed")!.cat = "dream"; }
       else if (neg) { const lpa = c.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?|l\.p\.a)/i); add("placed", "false", false, c, lpa ? parseFloat(lpa[1]) : undefined); }
       else if (/\b(?:may|can) apply only if\b|\bonly if\b/i.test(c)) { const cap = c.match(/\b(?:below|less than|under|lower than)\s*(?:rs\.?\s*)?(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?)/i); if (cap) add("placed", "false", false, c, parseFloat(cap[1])); }
     }
+    { const f = c.match(/percentage\s*=\s*\(?\s*(?:cgpa|cgpi|gpa)\s*[-\u2212]\s*(\d+(?:\.\d+)?)\s*\)?\s*[x\u00d7*]\s*(\d+(?:\.\d+)?)/i) || c.match(/percentage\s*=\s*(?:cgpa|cgpi|gpa)\s*[x\u00d7*]\s*(\d+(?:\.\d+)?)/i); if (f) { const cr = out.find((x) => x.attr === "ug"); const conv: [number, number] = f.length === 3 ? [parseFloat(f[1]), parseFloat(f[2])] : [0, parseFloat(f[1])]; if (cr) cr.conv = conv; else (out as any)._conv = conv; } }
     // marks in a named subject ("at least 60 out of 100 in Digital Electronics (EC302)")
     {
       const sm = c.match(/\b(?:at least|minimum(?: of)?|not less than)\s+(\d+(?:\.\d+)?)\s*(?:%|percent|out of 100|\/100|marks)?\s+(?:marks\s+)?in\s+(?:the\s+)?([A-Z][A-Za-z&-]*(?:\s+(?:and\s+|&\s+|of\s+)?[A-Z][A-Za-z&-]*){0,5})(?:\s*\(([A-Z]{2,4}\s?-?\d{3,4})\))?/);
@@ -284,7 +290,7 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
 }
 
 // ---------- facts from a record ----------
-export interface Fact { attr: Attr; value: number | string[] | boolean | "unknown"; docId: string; text: string; extra?: number; sem?: number; dob?: number; }
+export interface Fact { attr: Attr; value: number | string[] | boolean | "unknown"; docId: string; text: string; extra?: number; sem?: number; dob?: number; cat?: string; }
 
 function correctedNumber(c: string, nums: Num[]): Num | undefined {
   // "from 7.2 to 6.8" -> 6.8 ; "6.8 instead of 7.2" -> 6.8 ; "should read 6.8" ; "revised to 6.8"
@@ -303,13 +309,14 @@ function correctedNumber(c: string, nums: Num[]): Num | undefined {
   return undefined;
 }
 
-export interface Hints { subjects: { name: string; code?: string }[]; certKeys: string[] }
+export interface Hints { subjects: { name: string; code?: string }[]; certKeys: string[]; skipClause?: (c: string) => boolean }
 export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = { subjects: [], certKeys: [] }): Fact[] {
   const out: Fact[] = [];
   const text = wordsToNumbers(doc.title + ". " + doc.text).replace(/\s*\|\s*/g, ": ");
   const add = (attr: Attr, value: Fact["value"], c: string) => { const i = out.findIndex((f) => f.attr === attr); const f = { attr, value, docId: doc.id, text: c }; if (i < 0) out.push(f); else if (isCorrection) out[i] = f; };
   let lastNumAttr: Attr | null = null;
   for (const c of splitClauses(text)) {
+    if (hints.skipClause && hints.skipClause(c)) continue;
     const before = out.length;
     // a correction sentence with no attribute word ("It is corrected from 7.6 to 7.4") applies to the attribute just named
     if (lastNumAttr && !RX.cgpa.test(c) && !RX.attendance.test(c) && !RX.backlog.test(c) && !RX.tenth.test(c) && !RX.twelfth.test(c)) {
@@ -361,7 +368,7 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
       const historyOnly = (RX.backlogHistory.test(c) || (clearedCtx && !/\b(no|zero|nil|none)\b[^.,]{0,25}\b(active|current|pending|standing)/i.test(c))) && !(/\b(active|pending|standing|outstanding|uncleared|currently)\b[^.,]{0,15}\b(backlogs?|arrears?)\b\s*(?:[:=-]|count|is|are)?\s*(\d|one|two|three)/i.test(c));
       let count: number | "unknown" | null = null;
       const neverHad = /\bnever (?:had|have|has|carried|failed)\b[^.]{0,25}\b(backlogs?|arrears?|kts?)\b|\bnever failed\b/i.test(c);
-      const zero = neverHad || /\b(no|zero|nil|none|without|free of|clear of|not (?:have|carry) any|doesn't have any|does not have any)\b[^.]{0,30}\b(active |current |pending |live |standing |outstanding )?(backlogs?|arrears?|atkt|kt|back[- ]?papers?)/i.test(c) || /\b(backlogs?|arrears?|kts?)\b\s*(?:\([^)]*\))?\s*(?:[:=-]|count|status|is|are|stands at|now|are now|is now|reduced to|now at)?\s*(?:0\b|nil\b|none\b|zero\b|no\b)/i.test(c) || /\ball (?:backlogs?|arrears?)\b[^.]{0,20}\bcleared\b/i.test(c) || /\bcleared (?:all|every|his|her|the) (?:\w+ )?(?:backlogs?|arrears?)/i.test(c) || /\b(?:nil|zero|no) (?:standing |active |pending |live )?(?:backlogs?|arrears?|kts?)\b/i.test(c) || /\b(?:backlogs?|arrears?|kts?)\b[^.;]{0,60}?[:=-]\s*(?:nil|none|zero|0|no)\b\.?\s*$/i.test(c) || /\b(?:backlogs?|arrears?)\s+(?:pending|outstanding|standing|active)\s*(?:[:=-]|is|are)?\s*(?:nil|none|zero|0)\b/i.test(c);
+      const zero = neverHad || /\b(no|zero|nil|none|without|free of|clear of|not (?:have|carry) any|doesn't have any|does not have any)\b[^.]{0,30}\b(active |current |pending |live |standing |outstanding )?(backlogs?|arrears?|atkt|kt|back[- ]?papers?)/i.test(c) || /\b(backlogs?|arrears?|kts?)\b\s*(?:\([^)]*\))?\s*(?:[:=-]|count|status|is|are|stands at|now|are now|is now|reduced to|now at)?\s*(?:0\b|nil\b|none\b|zero\b|no\b)/i.test(c) || /\ball (?:backlogs?|arrears?)\b[^.]{0,20}\bcleared\b/i.test(c) || /\bcleared (?:all|every|his|her|the) (?:\w+ )?(?:backlogs?|arrears?)/i.test(c) || /\b(?:nil|zero|no) (?:standing |active |pending |live )?(?:backlogs?|arrears?|kts?)\b/i.test(c) || /\b(?:backlogs?|arrears?|kts?)\b[^.;]{0,60}?[:=-]\s*(?:nil|none|zero|0|no)\b\.?\s*$/i.test(c) || /\b(?:backlogs?|arrears?|kts?|atkts?)\s+(?:pending|outstanding|standing|active)\s*(?:[:=-]|is|are)?\s*(?:nil|none|zero|0)\b/i.test(c);
       const corr = isCorrection || /\b(correct|revis|amend|updat|instead|wrong|error)\w*/i.test(c) ? correctedNumber(c, nums) : undefined;
       if (corr && Number.isInteger(corr.v)) count = corr.v;
       else if (zero) count = 0;
@@ -373,6 +380,8 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
         else if (/\b(has|have|having|with|carries|carrying|had)\b[^.]{0,25}\b(?:an? )?(?:active |pending |current )?(backlog|arrear)\b/i.test(c)) count = 1;
         else if (/\b(pending|active|outstanding|uncleared)\b[^.]{0,15}\b(backlog|arrear)s?\b\s+in\b/i.test(c)) count = 1;
         else if (/\b(backlog|arrear)s?\b\s+in\b/i.test(c)) count = 1;
+        else if (/\b(?:atkt|kt|backlog|arrear)s?\b\s*(?:status\s*:?\s*)?(?:pending|outstanding|not cleared|uncleared)\b/i.test(c) || /\b(?:atkt|kt)s?\b[^.]{0,60}\bnot cleared\b/i.test(c)) count = 1;
+        else { const hm = c.match(/\b(?:backlog|arrear)s?\s+history\s*[:=-]?\s*(\d+|none|nil|zero)\b/i); if (hm) count = /^\d+$/.test(hm[1]) ? +hm[1] : 0; }
       }
       if (count == null && pendingWord.test(c)) count = "unknown";
       if (count != null) {
@@ -413,7 +422,7 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
     if (RX.placed.test(c)) {
       if (/\b(unplaced|not (?:yet )?placed|no (?:job )?offers?|has not (?:received|accepted) any offer|without an? offer|not holding|does not hold|doesn't hold)\b/i.test(c)) add("placed", false, c);
       else if (/\b(withdrawn|revoked|rescinded|cancelled|declined)\b/i.test(c)) add("placed", false, c);
-      else { const lpa = c.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?|l\.p\.a)/i) ?? text.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?|l\.p\.a)/i); out.filter((f) => f.attr === "placed").forEach(() => 0); add("placed", true, c); const f = out.find((x) => x.attr === "placed"); if (f && lpa) f.extra = parseFloat(lpa[1]); }
+      else { const lpa = c.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?|l\.p\.a)/i) ?? text.match(/(\d+(?:\.\d+)?)\s*(?:lpa|lakhs?|l\.p\.a)/i); out.filter((f) => f.attr === "placed").forEach(() => 0); add("placed", true, c); const f = out.find((x) => x.attr === "placed"); if (f && lpa) f.extra = parseFloat(lpa[1]); const cm = c.match(/\b(super[- ]dream|non-?dream|dream|regular|normal|mass)\b/i); if (f && cm) f.cat = cm[1].toLowerCase().replace(/[- ]/g, ""); }
     }
     if (/\b(date of birth|d\.?o\.?b|born on|born)\b/i.test(c)) { const d = parseDate(c); if (d) { add("age", 0, c); const f = out.find((x) => x.attr === "age")!; f.dob = d; f.value = "dob" as any; } }
     else if (/\b(aged|age|years old)\b/i.test(c)) { const n = pickNum(c, c.search(/\bage/i), (x) => x.v >= 15 && x.v <= 60 && Number.isInteger(x.v)); if (n) add("age", n.v, c); }

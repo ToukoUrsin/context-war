@@ -50,6 +50,8 @@ function isUnofficial(d: Doc): boolean {
   const head = (d.title + " " + d.type + " " + d.meta).trim();
   const body = d.text;
   // the issuer decides authority, not the words a record uses about itself
+  const from = body.match(/^\W*from\s*:?\s*([^."\n:]{2,60}?)(?:\s+to\b|\.|:|"|$)/i);
+  if (from && OFFICE.test(from[1]) && !/@(?:gmail|yahoo|outlook|hotmail|rediffmail|icloud|proton)\./i.test(d.full)) return false;
   if (/@(?:gmail|yahoo|outlook|hotmail|rediffmail|icloud|proton)\.|\bpersonal (?:email|gmail|account|phone)\b|\b(?:sent|forwarded|posted|written|shared) by (?:the )?(?:student|candidate|applicant|[A-Z][a-z]+ [A-Z][a-z]+)\b(?![^.]{0,30}\b(?:office|cell|registrar|section)\b)/.test(d.full)) return true;
   if (/^\W*(?:message|email|e-mail|mail|chat|note|letter|whatsapp|sms)\s+(?:from|by)\s+(?!the\s+(?:registrar|exam|placement|training|accounts|academic|controller|dean|principal|tpo)\b)/i.test(d.title || body)) return true;
   if (UNOFFICIAL.test(head)) return true;
@@ -148,6 +150,8 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   const studentLabel = studentTokens.join(" ") || qRolls.join(" ") || "the student";
   const driveLabel = scored.filter((x) => x !== studentRun && (x.s >= 0 || rollOnly)).map((x) => x.r.words.join(" ")).join(", ") || "the drive";
 
+  const ORGW = /^(Exam|Cell|Office|Registrar|Placement|Training|Academic|Section|Controller|University|College|Institute|Department|Notice|Policy|Final|Draft|Drive|Record|Records|Transcript|Marksheet|Grade|Card|Sheet|Statement|Certificate|Email|Message|Chat|Note|Status|Profile|Verified|Official|Correction|Update|Addendum|Circular|Criteria|Eligibility|Backlog|Backlogs|Arrear|Arrears|Attendance|Register|Summary|Result|Results|Class|Semester|Sem|Batch|Branch|Technologies|Labs|Systems|Solutions|Software|Analytics|Networks|Bank|Consulting|Consultancy|Motors|Cloud|Pharma|Health|Energy|Infra|Logistics|Dear|Respected|Hi|Hello|Board|Anna|Mumbai|CBSE|ICSE|State|Pre|Placement)$/;
+  const personPairs = (s: string) => [...s.matchAll(/\b([A-Z][a-z]{1,})\s+([A-Z][a-z]{1,}|[A-Z]\.?)(?=\s*(?:\(|,|-|:|'s|\s+(?:has|had|is|was|transcript|backlogs?|grade|marksheet|record|cgpa|status)\b))/g)].map((m) => [m[1], m[2].replace(".", "")]).filter(([a, b]) => !STOP.has(a) && !ORGW.test(a) && !ORGW.test(b) && !driveTokens.includes(a));
   const aboutTargetByName = (d: Doc): "target" | "other" | "none" => {
     if (qRolls.some((r) => d.full.toUpperCase().includes(r))) return "target";
     if (qRolls.length && rollNumbers(d.full).length) return "other";
@@ -161,6 +165,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
       return "target";
     }
     if (hasLast && last && /\b(mr|ms|mrs|miss)\.?\s+/i.test(d.full)) return "target";
+    if (!hasFirst && personPairs(d.title + " - " + d.text).length) return "other";
     return "none";
   };
 
@@ -214,6 +219,8 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   const governing = pool.filter((d) => !supersededIds.has(d.id));
   const isAmend = (p: Doc) => /\b(addendum|corrigendum|amendment|erratum|notice of change|change notice|amendment notice)\b/i.test(p.full) || /\b(revised|revision|update|amended|correction)\b/i.test(p.title + " " + p.type) || /\b(cut-?off|criteri\w+|threshold|minimum)\b[^.]{0,40}\b(lowered|raised|revised|reduced|relaxed|changed|amended)\b/i.test(p.text);
   const ordered = [...governing].sort((a, b) => (isAmend(a) ? 1 : 0) - (isAmend(b) ? 1 : 0) || (dateValue(a) ?? 0) - (dateValue(b) ?? 0) || a.order - b.order);
+  const criteriaFromPolicyConv = new Map<string, [number, number]>();
+  for (const p of governing) { const cs: any = criteriaFromPolicy(p); if (cs._conv) criteriaFromPolicyConv.set(p.id, cs._conv); }
   const criteria = new Map<Attr, Criterion>();
   const addedDegrees = new Set<string>();
   const rivals = new Map<Attr, Criterion[]>();   // equal-authority finals that disagree
@@ -238,7 +245,14 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   type FactRec = Fact & { correction: boolean; order: number; date: number | null; about: "target" | "other" | "none" };
   const facts: FactRec[] = [];
   const correctionIds = new Set<string>();
-  const hints = { subjects: [...criteria.values()].filter((c) => c.subject).map((c) => c.subject!), certKeys: [...criteria.values()].filter((c) => c.certKey).map((c) => c.certKey!) };
+  const otherInClause = (c: string) => {
+    if (!studentTokens.length && !qRolls.length && linkedRolls.size === 0) return false;
+    const mine = studentTokens.some((t) => new RegExp("\\b" + escapeRx(t) + "\\b").test(c)) || [...linkedRolls].some((r) => c.toUpperCase().includes(r));
+    if (mine) return false;
+    const rs = rollNumbers(c); if (rs.length && linkedRolls.size && !rs.some((r) => linkedRolls.has(r))) return true;
+    return personPairs(c).length > 0 && studentTokens.length > 0;
+  };
+  const hints = { skipClause: otherInClause, subjects: [...criteria.values()].filter((c) => c.subject).map((c) => c.subject!), certKeys: [...criteria.values()].filter((c) => c.certKey).map((c) => c.certKey!) };
   for (const d of docs) {
     if (isPolicyDoc.get(d.id) && !CORRECTION.test(d.title + " " + d.type)) continue;
     if (unofficial.has(d.id)) continue;
@@ -271,6 +285,9 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     const vals = new Map<string, FactRec[]>();
     for (const f of fs) { const k = JSON.stringify(f.value); vals.set(k, [...(vals.get(k) ?? []), f]); }
     if (vals.size === 1) return { status: "ok" as const, facts: [fs[0]] };
+    // records that state a status on different dates: the later one is the current status
+    const dated = fs.filter((f) => f.date != null);
+    if (dated.length === fs.length) { const mx = Math.max(...dated.map((f) => f.date!)); const latest = dated.filter((f) => f.date === mx); if (latest.length && new Set(latest.map((f) => JSON.stringify(f.value))).size === 1 && dated.some((f) => f.date! < mx)) return { status: "ok" as const, facts: [latest[0]] }; }
     return { status: "conflict" as const, facts: fs };
   };
 
@@ -283,6 +300,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     const degFact = facts.find((x) => x.attr === "degree" && x.about !== "other" && Array.isArray(x.value));
     const studentDeg = degFact ? (degFact.value as string[])[0] : undefined;
     if (attr === "branch" && studentDeg && addedDegrees.has(studentDeg)) { results.push({ ...base, status: "met", value: studentDeg + " (branch rule is for the original programmes)", factIds: [], note: "An addendum admits " + studentDeg + " students." }); continue; }
+    if (pf.status === "missing" && attr === "ug") { const conv = cr.conv ?? (criteriaFromPolicyConv.get(cr.docId)); const cg = pickFacts("cgpa"); if (conv && cg.status === "ok" && typeof cg.facts[0].value === "number") { const pct = +(((cg.facts[0].value as number) - conv[0]) * conv[1]).toFixed(2); const ok = evaluate(cr, pct); results.push({ ...base, status: ok ? "met" : "failed", value: pct + "% (from CGPA " + cg.facts[0].value + " by the policy's formula)", factIds: [cg.facts[0].docId], note: "" }); continue; } }
     if (pf.status === "missing" && (SOFT.has(attr) && !(attr === "batch" && cr.soft === false) || cr.soft === true)) { results.push({ ...base, status: "met", value: "no record says otherwise", factIds: [], note: "Nothing in the packet shows this rule is broken." }); continue; }
     if (pf.status === "missing") { results.push({ ...base, status: "missing", factIds: [], note: "No official record gives this." }); continue; }
     if (pf.status === "conflict") {
@@ -319,6 +337,12 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
       }
       continue;
     }
+    if (attr === "placed" && (cr as any).cat === "dream" && f.value === true) {
+      const fc = (f as any).cat as string | undefined;
+      const ok = fc ? !/dream/.test(fc) || /nondream/.test(fc) : null;
+      results.push({ ...base, rule: "No accepted Dream-category offer", status: ok === null ? "missing" : ok ? "met" : "failed", value: fc ? fc.replace("nondream", "non-dream") + " offer" : "offer category not stated", factIds: [f.docId], note: "" });
+      continue;
+    }
     const rv = rivals.get(attr);
     if (rv && rv.length > 1) {
       const es = rv.map((r) => evaluate(r, f.value, f.extra));
@@ -332,11 +356,18 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     else results.push({ ...base, status: e ? "met" : "failed", value: show(f.value, attr), factIds: [f.docId], note: f.correction ? "Value from an official correction." : "" });
   }
 
+  const notEligibilityQ = q && !/\b(eligib\w*|qualif\w*|apply|sit|register|allowed|allow|meet|meets|criteria|ok for|okay for|can|could|should|will|does|is|participate|attend|appear)\b/i.test(q) && /\b(what|when|where|which|how|who|time|venue|date|salary|ctc|package|location|bond)\b/i.test(q)
+    || /^\s*(what|when|where|which|how much|how many|who)\b/i.test(q) && !/\b(eligib\w*|qualif\w*|criteria)\b/i.test(q);
   let decision: Result["decision"];
   let evidence: string[] = [];
   const failed = results.filter((r) => r.status === "failed");
   const open = results.filter((r) => r.status === "missing" || r.status === "conflict");
-  if (!governing.length || !criteria.size) {
+  if (notEligibilityQ) {
+    decision = "insufficient_info";
+    const about = docs.filter((d) => !isPolicyDoc.get(d.id) && !unofficial.has(d.id) && driveTokens.some((t) => mentions(d, t)));
+    evidence = [(about[0] ?? governing[0] ?? docs[0]).id];
+    return { case_id: input.caseId, decision, evidence: evidence.filter(Boolean), explanation: "This is not an eligibility question. Context War answers whether a student qualifies for a drive; the record most related to the question is cited.", trace: { student: studentLabel, drive: driveLabel, criteria: [], docs: [] } };
+  } else if (!governing.length || !criteria.size) {
     decision = "insufficient_info";
     const namesDrive = driveTokens.length ? docs.filter((d) => driveTokens.some((t) => mentions(d, t)) && !unofficial.has(d.id)) : [];
     evidence = pool.length && relevantPolicies.length ? [pool[pool.length - 1].id] : namesDrive.length ? [namesDrive[0].id] : pool.length ? [pool[pool.length - 1].id] : [];
