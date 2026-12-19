@@ -137,6 +137,8 @@ export interface SolveOptions { ignoreAuthority?: boolean }
 export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   const { docs, question } = input;
   let q = (question || "").replace(/\(([^)]*\b(?:also|packet|other|ignore|not about)\b[^)]*)\)/gi, " ");
+  // possessives ("Tushar Mahajan's mentor") name the student
+  q = q.replace(/\b([A-Z][a-z]+)['\u2019]s\b/g, "$1");
   // middle initials ("Deepika T. Chowdary") are not name parts of their own
   q = q.replace(/\b([A-Z][a-z]+)\s+(?:[A-Z]\.\s*){1,2}(?=[A-Z][a-z])/g, "$1 ");
   // a lower-case question ("is arjun nair eligible for quantiva?"): restore capitals from the packet
@@ -354,7 +356,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   const facts: FactRec[] = [];
   const correctionIds = new Set<string>();
   const knownOthers = new Set<string>();
-  for (const d of docs) for (const m of d.full.matchAll(/\b([A-Z][a-z]+)\s+([A-Z][a-z]+)\s*(?:\((?=[^)]{0,30}\d)|,\s*roll)/g)) if (!(studentTokens[0] === m[1] && (studentTokens.length === 1 || studentTokens[studentTokens.length - 1] === m[2]))) knownOthers.add(m[1] + " " + m[2]);
+  for (const d of docs) for (const m of d.full.matchAll(/\b([A-Z][a-z]+)\s+([A-Z][a-z]+)\s*(?:\((?=[^)]{0,30}\d)|,\s*roll|:\s*(?=[^\n]{0,40}\b(?:backlogs?|arrears?|cgpa|cleared|%|\d)))/g)) if (!(studentTokens[0] === m[1] && (studentTokens.length === 1 || studentTokens[studentTokens.length - 1] === m[2]))) knownOthers.add(m[1] + " " + m[2]);
   const otherInClause = (c: string) => {
     if (!studentTokens.length && !qRolls.length && linkedRolls.size === 0) return false;
     const has = (t: string) => new RegExp("\\b" + escapeRx(t) + "\\b").test(c);
