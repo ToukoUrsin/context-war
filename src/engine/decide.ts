@@ -65,6 +65,8 @@ function isUnofficial(d: Doc): boolean {
   if (MESSAGEY_TYPE.test(head) && !OFFICE.test(head)) return true;
   if (/^(hi|hello|dear|respected|sir|ma'am|madam)\b/i.test(body) && !OFFICE.test(head)) return true;
   if (/\b(I am|I'm|I have|I've|[Mm]y (?:cgpa|CGPA|gpa|GPA|backlogs?|attendance|marks|result|branch|offer)|[Pp]lease (?:consider|allow|let me|add me))\b/.test(body) && !OFFICE.test(head)) return true;
+  if (/(?:^|[.:;]\s*)I,?\s+[A-Z][a-z]+|\bI (?:hereby |request|declare|state|confirm|certify)\b|\b[Mm]y (?:cgpa|CGPA|gpa|backlogs?|attendance|marks|result|grade)\b/.test(body) && !/^\W*from\s*:?\s*[^:\n]{0,60}\b(?:registrar|exam|controller|placement|office|cell|dean|principal)\b/i.test(body)) return true;
+  if (/\b(?:submitted|written|sent|signed) by (?:the )?(?:student|candidate|[A-Z][a-z]+(?: [A-Z][a-z]+)?)\b/.test(head) && !/\b(?:submitted|written|sent|signed) by (?:the )?(?:registrar|exam|controller|placement|office|cell|dean|principal)/i.test(head)) return true;
   const opener = body.match(/^\W*(?:chat|email|e-mail|mail|message|whatsapp|sms|text|note|letter|post|dm|comment|request|appeal|forward(?:ed)?)\b[^:]{0,90}/i);
   if (opener && !OFFICE.test(opener[0])) return true;
   if (!head && UNOFFICIAL.test(body) && !OFFICE.test(body)) return true;
@@ -208,6 +210,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   const namesSomeDrive = (d: Doc) => /\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s+(?:Technologies|Tech|Labs|Systems|Solutions|Software|Analytics|Networks|Bank|Finance|Motors|Consulting|Digital|Infotech|Industries|Foods|Pharma|Capital|Energy|Retail|Logistics|Cloud|Infra|Health|Instruments|Aerospace|Structures|Semiconductors)\b/.test(d.full) || /\b(drive|recruit\w*|hiring)\b/i.test(d.full) && /\b[A-Z][a-z]{3,}\b(?=\s+(?:drive|will|is hiring|recruit))/.test(d.full);
   const pool = relevantPolicies.length ? relevantPolicies : driveTokens.length ? policyDocs.filter((d) => !namesSomeDrive(d)) : policyDocs;
   const supersededIds = new Set<string>();
+  let withdrawNotice: string | null = null;
   for (const d of pool) {
     if (isDraft(d)) supersededIds.add(d.id);
   }
@@ -231,6 +234,13 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     const mine = dateValue(d) ?? 0;
     const refDate = parseDate(m[0]);
     for (const o of pool) if (o.id !== d.id && !isDraft(o)) { const od = dateValue(o) ?? 0; if (refDate != null ? od === refDate : od < mine || (od === mine && o.order < d.order)) supersededIds.add(o.id); }
+  }
+  for (const d of docs) {
+    if (unofficial.has(d.id) || isPolicyDoc.get(d.id)) continue;
+    if (!/\b(?:policy|criteria|eligibility|notice|circular)\b[^.]{0,60}\b(?:is|has been|stands|are)\s+(?:hereby\s+)?(?:withdrawn|cancelled|rescinded|revoked|kept in abeyance|put on hold|suspended)\b/i.test(d.text)) continue;
+    const named = pool.filter((p) => driveTokens.some((t) => mentions(d, t) && mentions(p, t)));
+    const when = dateValue(d) ?? Infinity;
+    for (const p of named.length ? named : []) if ((dateValue(p) ?? 0) <= when) { supersededIds.add(p.id); withdrawNotice = d.id; }
   }
   if (opts.ignoreAuthority) supersededIds.clear();
   const governing = pool.filter((d) => !supersededIds.has(d.id));
@@ -295,6 +305,8 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   const anyTarget = facts.some((f) => f.about === "target");
   if (typeof process !== "undefined" && process.env?.CW_DEBUG) console.error(JSON.stringify(facts.map((f) => [f.docId, f.attr, f.value, f.correction, f.date, f.about])));
 
+  // an institutional order debarring the student from placements disqualifies even when the drive notice is silent
+  if (!criteria.has("debarred") && governing.length) { const df = facts.find((f) => f.attr === "debarred" && f.value === true && f.about === "target" && !f.correction); if (df && !facts.some((f) => f.attr === "debarred" && f.value === false && f.about === "target" && (f.date ?? 0) >= (df.date ?? 0) && f.docId !== df.docId)) criteria.set("debarred", { attr: "debarred", op: "false", value: false, text: "institutional debarment order", docId: governing[governing.length - 1].id }); }
   const results: CriterionResult[] = [];
   const pickFacts = (attr: Attr) => {
     const fs = facts.filter((f) => f.attr === attr && (!anyTarget || f.about === "target"));
@@ -402,8 +414,9 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     return { case_id: input.caseId, decision, evidence: evidence.filter(Boolean), explanation: "This is not an eligibility question. Context War answers whether a student qualifies for a drive; the record most related to the question is cited.", trace: { student: studentLabel, drive: driveLabel, criteria: [], docs: [] } };
   } else if (!governing.length || !criteria.size) {
     decision = "insufficient_info";
+    if (withdrawNotice) { decision = "insufficient_info"; evidence = [withdrawNotice, ...pool.filter((p) => supersededIds.has(p.id)).slice(-1).map((p) => p.id)]; }
     const namesDrive = driveTokens.length ? docs.filter((d) => driveTokens.some((t) => mentions(d, t)) && !unofficial.has(d.id)) : [];
-    evidence = pool.length && relevantPolicies.length ? [pool[pool.length - 1].id] : namesDrive.length ? [namesDrive[0].id] : pool.length ? [pool[pool.length - 1].id] : [];
+    if (!withdrawNotice) evidence = pool.length && relevantPolicies.length ? [pool[pool.length - 1].id] : namesDrive.length ? [namesDrive[0].id] : pool.length ? [pool[pool.length - 1].id] : [];
   } else if (failed.length) {
     decision = "ineligible";
     const f = failed[0];
@@ -492,8 +505,10 @@ function explain(dec: Result["decision"], rs: CriterionResult[], s: string, driv
   if (!hasPolicy) return "No final policy for " + drive + " is in the packet, so eligibility cannot be decided.";
   const f = rs.find((r) => r.status === "failed");
   const lc = (t: string) => (/^[A-Z][a-z]/.test(t) ? t.charAt(0).toLowerCase() + t.slice(1) : t);
-  if (dec === "ineligible" && f) return "The final policy (" + f.policyId + ") requires " + lc(f.rule) + ", and " + f.factIds.join(", ") + " shows " + f.value + ".";
-  if (dec === "eligible") return s + (rs.length === 1 ? " meets the one rule" : " meets all " + rs.length + " rules") + " of the final policy (" + [...new Set(rs.map((r) => r.policyId))].join(", ") + ")" + (rs.some((r) => !r.factIds.length) ? ", and nothing in the packet breaks the rest." : ", each proven by an official record.");
+  if (dec === "ineligible" && f && f.attr === "debarred") return "An official order (" + f.factIds.join(", ") + ") debars the student from placements, which rules them out of this drive.";
+  if (dec === "ineligible" && f) return "The policy (" + f.policyId + ") requires " + lc(f.rule) + ", and " + f.factIds.join(", ") + " shows " + f.value + ".";
+  if (/^\d|^[A-Z]{2,}\d/.test(s)) s = "The student (" + s + ")";
+  if (dec === "eligible") return s + (rs.length === 1 ? " meets the one rule" : rs.length === 2 ? " meets both rules" : " meets all " + rs.length + " rules") + " of the final policy (" + [...new Set(rs.map((r) => r.policyId))].join(", ") + ")" + (rs.some((r) => !r.factIds.length) ? ", and nothing in the packet breaks the rest." : ", each proven by an official record.");
   const c = rs.find((r) => r.status === "conflict");
   if (c && / or /.test(c.rule)) return "Two final policies of equal standing set different rules (" + c.rule + "), and the record shows " + c.value + ", which passes one and fails the other.";
   if (c) return c.factIds.join(" and ") + " disagree on " + lc(c.label) + " (" + c.value + ") with equal authority, and no correction settles it.";

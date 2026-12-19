@@ -21,7 +21,7 @@ async function readBody(req: Request): Promise<unknown> {
   if (!raw.trim()) return {};
   try { return JSON.parse(raw); } catch {}
   // form-encoded fallback: payload=<json> or the fields themselves
-  try { const p = new URLSearchParams(raw); const one = p.get("payload") ?? p.get("data") ?? p.get("json"); if (one) return JSON.parse(one); return Object.fromEntries(p); } catch {}
+  if (/x-www-form-urlencoded/i.test(req.headers.get("content-type") ?? "")) { try { const p = new URLSearchParams(raw); const one = p.get("payload") ?? p.get("data") ?? p.get("json"); if (one) return JSON.parse(one); return Object.fromEntries(p); } catch {} }
   return raw;
 }
 
