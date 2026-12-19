@@ -258,3 +258,5 @@ Be exact with ids, names and roll numbers; when two students share a name, use t
 Tuned on building sets only (odd-format sets r5-b to r8-b, organiser-style r7-a and r8-a, held-out F/G, set AA). Fixes made there: branch codes, "all branches" is no rule, offer categories, stated CGPA-to-percentage conversions, drive CTC for 1.5x rules, ISO dates written out, and "replaces only when a record says so" so that equal-authority conflicts stay conflicts.
 
 Gate, as before: the untouched pair r9 (odd formats first) was committed unread and run once. Deployed pattern reader 55.7 (33% decisions), model reader 84.9 (77% decisions), paired difference +29.3 (95% CI 23.4 to 35.0); median 2.6 s, slowest 5.6 s per packet. It went live with the pattern reader as fallback.
+
+Second gate, organiser style: the untouched pair r10 scored 76.3 with the pattern reader and 89.3 with the model reader (83% decisions), difference +13.0 (95% CI 7.9 to 18.4); slowest packet 3.2 s, $0.05 for 120 packets.
