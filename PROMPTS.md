@@ -260,3 +260,7 @@ Tuned on building sets only (odd-format sets r5-b to r8-b, organiser-style r7-a 
 Gate, as before: the untouched pair r9 (odd formats first) was committed unread and run once. Deployed pattern reader 55.7 (33% decisions), model reader 84.9 (77% decisions), paired difference +29.3 (95% CI 23.4 to 35.0); median 2.6 s, slowest 5.6 s per packet. It went live with the pattern reader as fallback.
 
 Second gate, organiser style: the untouched pair r10 scored 76.3 with the pattern reader and 89.3 with the model reader (83% decisions), difference +13.0 (95% CI 7.9 to 18.4); slowest packet 3.2 s, $0.05 for 120 packets.
+
+After the relay's rate limit was raised to 240 a minute, the server's guard went to 200 a minute. Burst test on the live URL: 100 different packets sent at once were all answered by the model reader, median 3.4 s, slowest 4.9 s (budget 8 s); 96 of 100 decisions matched an earlier serial run, the rest being run-to-run model variation in both directions.
+
+A revised prompt (list every record that gives a fact so conflicts stay visible, name variants are the student, TPO emails are official, pending values are unknown, unlisted records neutralised) scored higher on the building sets but 86.9 vs 87.8 for the live prompt on the untouched pair r11 (difference -1.0, 95% CI -4.9 to 2.7). It was not deployed; it is kept on the `model-reader-v2` branch.
