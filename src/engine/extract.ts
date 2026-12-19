@@ -65,7 +65,8 @@ const RX = {
 };
 
 const BRANCHES: [string, RegExp][] = [
-  ["CSE", /\b(cse|c\.s\.e\.?|computer science(?: (?:and|&) engineering)?|computer engineering|comp(?:uter)? sci\.?|cs|comps|computer(?=\s*(?:\/|,|&)\s*(?:it|ece|e&tc|entc|ai|aids|ai-ds|eee|ee|mech|civil|it\b))|computer(?=\s*(?:\)|$|\n|sem\b|semester\b|engg\b|dept\b|branch\b|batch\b|20\d\d)))\b/i],
+  ["CSBS", /\b(csbs|cs\s?&\s?bs|computer science (?:and|&) business systems)\b/i],
+  ["CSE", /\b(cse|c\.s\.e\.?|computer science(?! (?:and|&) business)(?: (?:and|&) engineering)?|computer engineering|comp(?:uter)? sci\.?|cs|comps|computer(?=\s*(?:\/|,|&)\s*(?:it|ece|e&tc|entc|ai|aids|ai-ds|eee|ee|mech|civil|it\b))|computer(?=\s*(?:\)|$|\n|sem\b|semester\b|engg\b|dept\b|branch\b|batch\b|20\d\d)))\b/i],
   ["IT", /\b(it|information technology|i\.t\.)\b/],
   ["IT", /\binformation technology\b/i],
   ["ECE", /\b(ece|e\.c\.e\.?|electronics (?:and|&) communication(?: engineering)?|electronics and telecommunication|e&tc|entc|etc)\b/i],
