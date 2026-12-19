@@ -1,5 +1,5 @@
 // Context War: HTTP server. POST /api/context-war is the judged contract; everything else serves the UI.
-import { answer } from "./src/engine";
+import { answer, answerWithModel, modelStats } from "./src/engine";
 import { join } from "path";
 
 const PORT = Number(process.env.PORT ?? 8080);
@@ -35,17 +35,18 @@ Bun.serve({
     const url = new URL(req.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
     if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
-    if (path === "/health" || path === "/api/health") return json({ ok: true, commit: COMMIT });
+    if (path === "/health" || path === "/api/health") return json({ ok: true, commit: COMMIT, model_reader: !!process.env.RELAY_TOKEN, model: { calls: modelStats.calls, ok: modelStats.ok, failed: modelStats.failed, cached: modelStats.cached } });
     if (path === "/api/context-war" || path === "/context-war" || path === "/api/context_war") {
       if (req.method === "GET") return json(USAGE);
       if (req.method !== "POST") return json({ error: "use POST" }, 405);
       let body: unknown;
       try { body = await readBody(req); } catch { return json({ error: "the request body could not be read", ...USAGE }, 400); }
       if (typeof body === "string") return json({ error: "the request body is not valid JSON", ...USAGE }, 400);
-      const r = answer(body);
+      const useModel = !!process.env.RELAY_TOKEN && url.searchParams.get("reader") !== "patterns";
+      const r: any = useModel ? await answerWithModel(body, { timeoutMs: Number(process.env.LLM_TIMEOUT_MS ?? 7000) }) : { ...answer(body), reader: "patterns" };
       if (!r.evidence.length) return json({ case_id: r.case_id, error: "no documents found in the request", ...USAGE }, 400);
       const out: Record<string, unknown> = { case_id: r.case_id, decision: r.decision, evidence: r.evidence, explanation: r.explanation };
-      if (url.searchParams.get("trace") === "1") out.trace = r.trace;
+      if (url.searchParams.get("trace") === "1") { out.trace = r.trace; out.reader = r.reader; }
       return json(out);
     }
     if (path === "/api/meta") return json({ commit: COMMIT });

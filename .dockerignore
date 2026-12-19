@@ -5,3 +5,6 @@ web/dist
 tests
 *.md
 !README.md
+.relay.env
+.out
+.base
