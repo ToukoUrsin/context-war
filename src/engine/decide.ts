@@ -209,7 +209,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     }
     if (hasLast && last && /\b(mr|ms|mrs|miss)\.?\s+/i.test(d.full)) return "target";
     if (!hasFirst && personPairs(d.title + " - " + d.text).length) return "other";
-    if (!hasFirst && /^([A-Z][a-z]{2,})\s*(?:-|:|\u2013|'s)\s/.test(d.title || d.text) && !STOP.has(RegExp.$1) && !/^(Exam|Registrar|Placement|Policy|Final|Draft|Notice|Circular|Email|Message|Chat|Note|Record|Result|Transcript|Profile|Update|Correction|Addendum|Office|Cell|Academic|Training|University|College)$/.test(RegExp.$1) && !driveTokens.includes(RegExp.$1)) return "other";
+    if (!hasFirst && /^([A-Z][a-z]{2,})\s*(?:-|:|\u2013|'s)\s/.test(d.title || d.text) && !STOP.has(RegExp.$1) && !/^(Exam|Registrar|Placement|Policy|Final|Draft|Notice|Circular|Email|Message|Chat|Note|Record|Result|Results|Transcript|Profile|Update|Correction|Addendum|Office|Cell|Academic|Training|University|College|Backlog|Backlogs|Arrear|Arrears|Grade|Grades|Attendance|Marks|Supplementary|Revaluation|Offer|Offers|Status|Statement|Certificate|Bonafide|Enrolment|Enrollment|Admission|Admissions|Branch|Disciplinary|Library|Hostel|Fee|Fees|Dues|Medical|Internship|Project|Semester|Consolidated|Mark|Verification|Document|Documents|Department|Gap|Education|Registration|Register|Roster|List|Summary|Extract|Report|Minutes|Order|Memo|Letter|Form|Portal|Export|Data|Details|Particulars)$/.test(RegExp.$1) && !driveTokens.includes(RegExp.$1)) return "other";
     return "none";
   };
 
