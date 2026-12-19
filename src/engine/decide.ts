@@ -60,7 +60,7 @@ function isUnofficial(d: Doc): boolean {
   if (UNOFFICIAL.test(head)) return true;
   if (/^[A-Z][a-z]+(?: [A-Z][a-z]+)? to (?:the )?[a-z]/.test(d.title) && !/^(Addendum|Amendment|Correction|Corrigendum|Update|Notice|Reply|Response|Circular|Changes?|Revision|Appendix|Annexure|Supplement|Erratum|Errata|Modification|Clarification|Extension|Change)\b/i.test(d.title) && !OFFICE.test(head)) return true;           // "Meghna to coordinator"
   if (/^[A-Z][a-z]+(?: [A-Z][a-z]+)?\s*:\s/.test(body) && !OFFICE.test(head + " " + body.slice(0, 40)) && /(\bI\b|\bme\b|\bmy\b|\byou\b|\bbro\b|\byaar\b|\?|!|\blol\b|\bhai\b|\bna\b)/.test(body.slice(0, 120)) && !POLICY_HINT.test(head)) return true; // chat speaker label
-  if (/\b(yaar|bhai|bro|mein|tha|hai|kar|hoga|nahi|kya|lol|pls|plz)\b/i.test(body) && !OFFICE.test(head)) return true;
+  if (/\b(yaar|bhai|bro|mein|tha|hai|kar|hoga|nahi|kya|lol|pls|plz)\b/.test(body) && !OFFICE.test(head)) return true;
   if (/\b(submitted|uploaded|sent|written|prepared) by\s+[A-Z][a-z]+/.test(d.title) && !OFFICE.test(d.title)) return true;
   if (MESSAGEY_TYPE.test(head) && !OFFICE.test(head)) return true;
   if (/^(hi|hello|dear|respected|sir|ma'am|madam)\b/i.test(body) && !OFFICE.test(head)) return true;
@@ -112,7 +112,7 @@ const SOFT = new Set<Attr>(["batch", "placed", "disciplinary", "dues", "register
 export interface SolveOptions { ignoreAuthority?: boolean }
 export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   const { docs, question } = input;
-  let q = question || "";
+  let q = (question || "").replace(/\(([^)]*\b(?:also|packet|other|ignore|not about)\b[^)]*)\)/gi, " ");
   // a lower-case question ("is arjun nair eligible for quantiva?"): restore capitals from the packet
   // lower-case names in the question ("helixa motors drive - is Lakshmi eligible?"): restore capitals the packet uses
   {
@@ -416,7 +416,8 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     decision = "insufficient_info";
     if (withdrawNotice) { decision = "insufficient_info"; evidence = [withdrawNotice, ...pool.filter((p) => supersededIds.has(p.id)).slice(-1).map((p) => p.id)]; }
     const namesDrive = driveTokens.length ? docs.filter((d) => driveTokens.some((t) => mentions(d, t)) && !unofficial.has(d.id)) : [];
-    if (!withdrawNotice) evidence = pool.length && relevantPolicies.length ? [pool[pool.length - 1].id] : namesDrive.length ? [namesDrive[0].id] : pool.length ? [pool[pool.length - 1].id] : [];
+    if (!withdrawNotice && !pool.length) evidence = docs.filter((d) => !unofficial.has(d.id) && aboutTarget(d) === "target").map((d) => d.id).slice(0, 5);
+    if (!withdrawNotice && !evidence.length) evidence = pool.length && relevantPolicies.length ? [pool[pool.length - 1].id] : namesDrive.length ? [namesDrive[0].id] : pool.length ? [pool[pool.length - 1].id] : [];
   } else if (failed.length) {
     decision = "ineligible";
     const f = failed[0];
