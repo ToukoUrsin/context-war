@@ -228,7 +228,10 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
       if (keep.length && keep.length < linkedRolls.size) for (const r of [...linkedRolls]) if (!keep.includes(r)) { excludedRolls.add(r); linkedRolls.delete(r); }
     }
   }
+  const qDigitIds = (q.match(/\b\d{9,13}\b/g) ?? []);
   const aboutTarget = (d: Doc): "target" | "other" | "none" => {
+    // a long all-digit registration number from the question ("811523105019") ties a record to the student
+    if (qDigitIds.some((x) => new RegExp("\\b" + x + "\\b").test(d.full))) return "target";
     if (excludedRolls.size) { const rs0 = rollNumbers(d.full); if (rs0.length && rs0.every((r) => excludedRolls.has(r))) return "other"; }
     // a roll range ("21IT120-21IT135", "21IT120 to 21IT135") that contains the student's roll
     for (const m of d.full.matchAll(/\b([A-Z0-9]{0,6}?[A-Z]{1,6})(\d{2,4})\s*(?:-|\u2013|to|through)\s*(?:\1)?(\d{2,4})\b/gi)) for (const r of linkedRolls) { const mr = r.match(/^([A-Z0-9]{0,6}?[A-Z]{1,6})(\d{2,4})$/i); if (mr && mr[1].toUpperCase() === m[1].toUpperCase() && +mr[2] >= +m[2] && +mr[2] <= +m[3] && m[2].length === mr[2].length) return "target"; }

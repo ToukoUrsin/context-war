@@ -90,6 +90,7 @@ function humanKey(k: string, v: string): [string, string] {
   if (/^(?:class_?)?(?:12|xii)(?:th)?(?:_\w+)?$|^hsc\w*|^twelfth\w*|^puc\w*|^intermediate\w*/.test(n)) return pct("Class 12 marks");
   if (/^(?:class_?)?(?:10|x)(?:th)?(?:_\w+)?$|^ssc\w*|^sslc\w*|^tenth\w*|^matric\w*/.test(n)) return pct("Class 10 marks");
   if (/^diploma\w*/.test(n)) return pct("Diploma marks");
+  if (/^(?:lectures?|classes|sessions|periods)_?(?:attended|present)/.test(n)) return ["attendance", v];
   if (/^(?:attendance|attn)\w*/.test(n)) return pct("attendance" + (n.replace(/^(?:attendance|attn)_?/, "") ? " (" + n.replace(/^(?:attendance|attn)_?(?:pct|percent|percentage)?_?/, "").replace(/_/g, " ") + ")" : "").replace(/ \(\)$/, ""));
   if (/^(?:roll(?:_?no)?|roll_?number|reg(?:_?no)?|regno|registration_?no|usn|prn|enrl_?(?:no)?|enr_?(?:no)?|enrol+ment(?:_?no)?|enrol+ment_?number|seat_?no|student_?id|adm(?:ission)?_?no)$/.test(n)) return ["roll no", v];
   if (/^student$/.test(n)) return [/\d/.test(v) ? "roll no" : "name", v];
@@ -101,7 +102,7 @@ function humanKey(k: string, v: string): [string, string] {
 }
 const unq = (s: string) => s.trim().replace(/^"(.*)"$/, "$1").replace(/^'(.*)'$/, "$1").trim();
 function splitRow(l: string, d: string): string[] {
-  if (d !== ",") return l.replace(/^\s*\|/, "").replace(/\|\s*$/, "").split(d === "  " ? /\s{2,}|\t/ : d).map((x) => x.trim());
+  if (d !== ",") return l.replace(/^\s*\|/, "").replace(/\|\s*$/, "").split(d === "  " ? /\s{2,}|\t/ : d.trim() === "\u2014" || d.trim() === "\u2013" ? /\s+[\u2014\u2013]\s+/ : d).map((x) => x.trim());
   const out: string[] = []; let cur = "", q = false;
   for (const ch of l) { if (ch === '"') q = !q; else if (ch === "," && !q) { out.push(cur.trim()); cur = ""; } else cur += ch; }
   out.push(cur.trim()); return out;
@@ -133,7 +134,7 @@ export function structuredToProse(text: string, context = ""): string {
     // a header row followed by data rows
     let done = false;
     const hdrLine = /^[^,|\t;]{2,60}?\s(?:\u2014|\u2013|-|:)\s+(?=\S+[,|\t;])/.test(line) ? line.replace(/^[^,|\t;]{2,60}?\s(?:\u2014|\u2013|-|:)\s+/, "") : line;
-    for (const d of ["\t", "|", ",", ";", "  ", " "]) {
+    for (const d of ["\t", "|", " \u2014 ", " \u2013 ", ",", ";", "  ", " "]) {
       if (d === " " && /[,|\t;]/.test(hdrLine)) continue;
       const h = (d === " " ? hdrLine.trim().split(/\s+/) : splitRow(hdrLine, d)).filter((x) => x !== "");
       if (h.length < 3 || h.length > 14) continue;
