@@ -354,7 +354,7 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
     }
     if (isCorrection && /\b(suspended|withdrawn|cancel+ed|void|withheld|invalid(?:ated)?|not valid|no longer valid|retracted|rescinded|annulled|on hold|kept in abeyance|struck off)\b/i.test(c) && !/\b(?:to|now|revised to|corrected to|should read|is)\s+\d/i.test(c) && !/\b\d{1,2}\s+(?:active\s+|standing\s+|pending\s+)?(?:backlogs?|arrears?|kts?)\b|\b(?:now|since) (?:declared|marked|recorded) (?:fail|pass)\b/i.test(c)) {
       let hit = false;
-      for (const [a, rx] of [["cgpa", RX.cgpa], ["attendance", RX.attendance], ["tenth", RX.tenth], ["twelfth", RX.twelfth], ["diploma", RX.diploma], ["ug", RX.ug]] as [Attr, RegExp][]) if (rx.test(c)) { const i = out.findIndex((f) => f.attr === a); const f = { attr: a, value: "unknown" as const, docId: doc.id, text: c }; if (i < 0) out.push(f); else out[i] = f; hit = true; }
+      for (const [a, rx] of [["cgpa", RX.cgpa], ["attendance", RX.attendance], ["tenth", RX.tenth], ["twelfth", RX.twelfth], ["diploma", RX.diploma], ["ug", RX.ug]] as [Attr, RegExp][]) if (rx.test(c)) { const i = out.findIndex((f) => f.attr === a); const f = { attr: a, value: "unknown" as const, docId: doc.id, text: c }; if (i < 0) out.push(f); else if (!(typeof out[i].value === "number" && /\b(revised|corrected|amended|updated|new|now|stands|re-?evaluat\w*)\b/i.test(out[i].text))) out[i] = f; hit = true; }
       if (RX.backlog.test(c)) { const i = out.findIndex((f) => f.attr === "backlogs"); const f = { attr: "backlogs" as Attr, value: "unknown" as const, docId: doc.id, text: c }; if (i < 0) out.push(f); else out[i] = f; hit = true; }
       if (hit) continue;
     }

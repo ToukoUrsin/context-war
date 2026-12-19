@@ -340,13 +340,13 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     const m = d.text.match(/\b(?:statement|record|certificate|transcript|grade card|marksheet|mark sheet|extract|result)\b[^;]{0,100}?\bdated\s+(\d{1,2}[./-]\d{1,2}[./-]\d{4}|\d{4}-\d{2}-\d{2}|[^,;]{3,25}?\d{4})[^;]{0,60}?\b(?:stands |is |has been |are )?(withdrawn|cancelled|void|revoked|rescinded|annulled|suspended)\b/i);
     if (!m || aboutTarget(d) === "other") continue;
     const wd = parseDate(m[1]); if (wd == null) continue;
-    for (const f of facts) if (f.docId !== d.id && f.date === wd && !f.correction) { f.value = "unknown"; f.docId = d.id; f.correction = true; f.date = dateValue(d); }
+    for (const f of facts) if (f.docId !== d.id && f.date === wd && !f.correction) { const nf = facts.find((g) => g.docId === d.id && g.attr === f.attr && g.value !== "unknown"); f.value = nf ? nf.value : "unknown"; f.docId = d.id; f.correction = true; f.date = dateValue(d); }
   }
   for (const d of docs) {
     if (unofficial.has(d.id)) continue;
     for (const m of d.full.matchAll(/\b(?:record|statement|transcript|grade card|document|entry)\s+\(?([A-Za-z]{0,6}[-_ ]?\d{1,4})\)?[^.;]{0,60}?\b(?:is |stands |has been |are )?(withdrawn|cancelled|void|no longer valid|not valid|revoked|annulled)\b/gi)) {
       const ref = docs.find((x) => x.id.toLowerCase() === m[1].toLowerCase() && x.id !== d.id);
-      if (ref) for (const f of facts) if (f.docId === ref.id && !f.correction) { f.value = "unknown"; f.docId = d.id; f.correction = true; f.date = dateValue(d); }
+      if (ref) for (const f of facts) if (f.docId === ref.id && !f.correction) { const nf = facts.find((g) => g.docId === d.id && g.attr === f.attr && g.value !== "unknown"); f.value = nf ? nf.value : "unknown"; f.docId = d.id; f.correction = true; f.date = dateValue(d); }
     }
   }
   const anyTarget = facts.some((f) => f.about === "target");

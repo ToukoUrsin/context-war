@@ -74,15 +74,19 @@ const LEAD_ID = /^\s*[\[(]?\s*([A-Za-z]{0,6}[-_ ]?\d{1,4}[A-Za-z]?)\s*[\])]?\s*[
 
 // ---------- structured exports (CSV rows, key=value pairs, JSON text, whitespace tables) into plain sentences ----------
 const KNOWN_KEY = /^(?:s\.?\s?no|sr|sl|#|name|student(?:_?name)?|full_?name|roll(?:_?no)?|roll_?number|reg(?:_?no)?|regno|registration(?:_?no)?|usn|prn|enrl\.?(?:_?no)?|enrol+ment(?:_?no)?|seat_?no|student_?id|id|br|branch|dept|department|discipline|programme|program|degree|course|batch|year|grad(?:uation)?_?year|passing_?year|year_?of_?passing|yop|cgpa\w*|cpi\w*|cgpi|gpa|sgpa\w*|spi|backlogs?\w*|active_?\w*|activebl|bl|arrears?\w*|kts?|atkts?|live_?kts?|cleared_?\w*|dead_?kts?|history\w*|attendance\w*|attn\w*|dob|date_?of_?birth|birth_?date|age|10th\w*|12th\w*|x_?\w*|xii_?\w*|class_?(?:10|12|x|xii)\w*|ssc\w*|hsc\w*|sslc\w*|tenth\w*|twelfth\w*|diploma\w*|gap\w*|status|result|remarks?|offer\w*|company|ctc\w*|lpa|category|placed|verified_?by|issued_?by|date|sem(?:ester)?\w*|marks|percentage|pct|registered|registration_?status|dues|disciplinary\w*)$/i;
+const normKey = (k: string) => k.trim().replace(/^["']|["']$/g, "").toLowerCase().replace(/%/g, "_pct").replace(/[\s.-]+/g, "_").replace(/[^a-z0-9_#]/g, "").replace(/_+/g, "_").replace(/^_|_$/g, "");
+let keyContext = "";
 function humanKey(k: string, v: string): [string, string] {
   const key = k.trim().replace(/^["']|["']$/g, "");
-  const n = key.toLowerCase().replace(/[\s.-]+/g, "_");
+  const n = normKey(key);
+  if (/^(?:active|current|live|pending|count|no|number|total_active)$/.test(n) && /\b(backlogs?|arrears?|kts?|atkts?)\b/i.test(keyContext)) return ["active backlogs", v];
+  if (/^(?:history|cleared|past|total|dead)$/.test(n) && /\b(backlogs?|arrears?|kts?|atkts?)\b/i.test(keyContext)) return ["backlog history", v];
   const num = /^-?\d+(?:\.\d+)?$/.test(v.trim());
   const pct = (label: string) => [label, num && !/%/.test(v) && parseFloat(v) > 10 ? v.trim() + "%" : v] as [string, string];
   if (/^(?:active_?(?:backlogs?|bl|arrears?|kts?|atkts?)|(?:backlogs?|arrears?|kts?)_?(?:active|current|live|standing|pending)|live_?kts?|activebl|current_?backlogs?|standing_?arrears?|pending_?backlogs?|bl|backlogs?|arrears?|kts?|atkts?|no_?of_?backlogs?)$/.test(n)) return ["active backlogs", v];
   if (/^(?:cleared_?(?:backlogs?|arrears?|kts?)|dead_?kts?|(?:backlog|arrear)s?_?history|history_?of_?(?:backlogs?|arrears?)|past_?backlogs?|total_?backlogs?|backlogs?_?(?:cleared|ever|total))$/.test(n)) return ["backlog history", v];
-  if (/^(?:c?gpa|cgpa\w*|cpi\w*|cgpi)$/.test(n)) { const rest = n.replace(/^(?:cgpa|cpi|cgpi|gpa)_?/, ""); return [rest ? "CGPA (" + rest.replace(/_/g, " ") + ")" : "CGPA", v]; }
-  if (/^(?:sgpa|spi)\w*$/.test(n)) return ["SGPA" + (n.replace(/^(?:sgpa|spi)_?/, "") ? " (" + n.replace(/^(?:sgpa|spi)_?/, "").replace(/_/g, " ") + ")" : ""), v];
+  if (/^(?:c?gpa|cgpa\w*|cpi\w*|cgpi|cum_?gpa|cumulative_?gpa)$/.test(n)) { const rest = n.replace(/^(?:cgpa|cpi|cgpi|gpa|cum_?gpa|cumulative_?gpa)_?/, ""); return ["CGPA", rest ? v + " (" + rest.replace(/_/g, " ") + ")" : v]; }
+  if (/^(?:sgpa|spi)\w*$/.test(n)) return ["SGPA", n.replace(/^(?:sgpa|spi)_?/, "") ? v + " (" + n.replace(/^(?:sgpa|spi)_?/, "").replace(/_/g, " ") + ")" : v];
   if (/^(?:class_?)?(?:12|xii)(?:th)?(?:_\w+)?$|^hsc\w*|^twelfth\w*|^puc\w*|^intermediate\w*/.test(n)) return pct("Class 12 marks");
   if (/^(?:class_?)?(?:10|x)(?:th)?(?:_\w+)?$|^ssc\w*|^sslc\w*|^tenth\w*|^matric\w*/.test(n)) return pct("Class 10 marks");
   if (/^diploma\w*/.test(n)) return pct("Diploma marks");
@@ -111,8 +115,12 @@ function rowSentences(keys: string[], vals: string[]): string[] {
   if (!rest.length) return [tag];
   return rest.map(([k, v]) => (tag ? tag + ", " : "") + k + ": " + v + ".");
 }
-export function structuredToProse(text: string): string {
+export function structuredToProse(text: string, context = ""): string {
   if (!text || text.length > 200000) return text;
+  keyContext = context + " " + text.slice(0, 200);
+  // JSON objects written on one line of the text ("[type: erp] {\"roll\": ...}")
+  text = text.split("\n").map((l) => { const m = l.match(/^(.*?)(\{.*\}|\[\s*\{.*\}\s*\])\s*$/); if (!m || m[1].length > 120) return l; try { const j = JSON.parse(m[2]); if (j && typeof j === "object") { const inner = structuredToProse(JSON.stringify(j), context); return (m[1].trim() ? m[1].trim() + "\n" : "") + inner; } } catch {} return l; }).join("\n");
+  keyContext = context + " " + text.slice(0, 200);
   // JSON written into the text
   const tt = text.trim();
   if (/^[\[{]/.test(tt)) { try { const j = JSON.parse(tt); const lines: string[] = []; const walk = (o: any, pre: string) => { if (Array.isArray(o)) o.forEach((x, i) => (x && typeof x === "object" ? (lines.push(...(Object.keys(x).length ? rowSentences(Object.keys(x).filter((k) => typeof x[k] !== "object"), Object.keys(x).filter((k) => typeof x[k] !== "object").map((k) => String(x[k] ?? ""))) : [])), Object.keys(x).filter((k) => x[k] && typeof x[k] === "object").forEach((k) => walk(x[k], k))) : lines.push((pre ? pre + ": " : "") + String(x)))); else if (o && typeof o === "object") { const flat = Object.keys(o).filter((k) => o[k] === null || typeof o[k] !== "object"); if (flat.length) lines.push(...rowSentences(flat, flat.map((k) => String(o[k] ?? "")))); for (const k of Object.keys(o).filter((k) => o[k] && typeof o[k] === "object")) walk(o[k], k); } }; walk(j, ""); if (lines.length) return lines.join("\n"); } catch {} }
@@ -122,12 +130,13 @@ export function structuredToProse(text: string): string {
     const line = L[i];
     // a header row followed by data rows
     let done = false;
+    const hdrLine = /^[^,|\t;]{2,60}?\s(?:\u2014|\u2013|-|:)\s+(?=\S+[,|\t;])/.test(line) ? line.replace(/^[^,|\t;]{2,60}?\s(?:\u2014|\u2013|-|:)\s+/, "") : line;
     for (const d of ["\t", "|", ",", ";", "  ", " "]) {
-      if (d === " " && /[,|\t;]/.test(line)) continue;
-      const h = (d === " " ? line.trim().split(/\s+/) : splitRow(line, d)).filter((x) => x !== "");
+      if (d === " " && /[,|\t;]/.test(hdrLine)) continue;
+      const h = (d === " " ? hdrLine.trim().split(/\s+/) : splitRow(hdrLine, d)).filter((x) => x !== "");
       if (h.length < 3 || h.length > 14) continue;
       if (!h.every((x) => /^[A-Za-z#][A-Za-z0-9_ .()%#/'-]{0,30}$/.test(x))) continue;
-      const known = h.filter((x) => KNOWN_KEY.test(x.trim().replace(/[\s.-]+/g, "_").replace(/_+$/, ""))).length;
+      const known = h.filter((x) => KNOWN_KEY.test(x.trim().replace(/[\s.-]+/g, "_").replace(/_+$/, "")) || KNOWN_KEY.test(normKey(x))).length;
       if (known < 2 || known < h.length / 2) continue;
       const rows: string[][] = []; let j = i + 1;
       for (; j < L.length; j++) {
@@ -136,7 +145,10 @@ export function structuredToProse(text: string): string {
         if (d === " " && (/[:"=]/.test(r) || !/^\s*\S*\d/.test(r))) break;
         let cells = d === " " ? r.trim().replace(/\[[^\]]*\]|\([^)]*\)/g, (m) => m.replace(/\s+/g, "\u0001")).split(/\s+/).map((x) => x.replace(/\u0001/g, " ")) : splitRow(r, d);
         if (d === " ") { const ni = h.findIndex((x) => /^(?:name|student_?name|full_?name)$/i.test(x)); if (ni >= 0 && cells.length > h.length) { const right = h.length - ni - 1; cells = [...cells.slice(0, ni), cells.slice(ni, cells.length - right).join(" "), ...cells.slice(cells.length - right)]; } }
-        if (cells.length !== h.length || !cells.some((c) => /\d/.test(c))) break;
+        if (d !== " " && d !== "  ") { while (cells.length > h.length && cells[cells.length - 1] === "") cells.pop(); if (cells.length < h.length) { while (cells.length < h.length) cells.push(""); } }
+        if (!cells.some((c) => /\d/.test(c))) { if (!rows.length && j + 1 < L.length && /\d/.test(L[j + 1])) continue; break; }
+        if (cells.length > h.length && d !== " ") cells = cells.slice(0, h.length);
+        if (cells.length !== h.length) break;
         rows.push(cells);
       }
       if (!rows.length) continue;
@@ -188,7 +200,7 @@ function docFrom(raw: unknown, order: number, fallbackId?: string): Doc {
   }
   // a leading "[issued_by: Exam Cell | date: 2026-11-12 | status: final]" block is the record's metadata
   { const mb = text.match(/^\s*\[([^\]\n]{3,300})\]\s*/); if (mb && /\b\w+\s*[:=]\s*\S/.test(mb[1])) { const parts = mb[1].split(/\s*[|;]\s*/).map((p) => p.match(/^([A-Za-z _-]{2,30})\s*[:=]\s*(.+)$/)).filter(Boolean) as RegExpMatchArray[]; if (parts.length) { for (const p of parts) { const k = p[1].trim().toLowerCase().replace(/[_-]/g, " "); if (/^(date|dated|issued on|on)$/.test(k)) { if (!date) date = p[2].trim(); } else type = [type, k + ": " + p[2].trim()].filter(Boolean).join("; "); } text = text.slice(mb[0].length); } } }
-  text = structuredToProse(text);
+  text = structuredToProse(text, title);
   // ERP-style "Key: Value" lines: lift the record type, status, issuer and date into the header fields
   const kvLines = text.split(/\n/).filter((l) => /^\s*[A-Z][A-Za-z /()-]{1,30}:\s*\S/.test(l));
   if (kvLines.length >= 3) {
