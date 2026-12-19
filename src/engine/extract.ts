@@ -122,6 +122,7 @@ function comparatorFor(clause: string, kw: number, defaultOp: Op): Op {
 // does the clause state a requirement (policy language)?
 export const REQ_RX = /\b(may not|will not be allowed|not allowed|cannot|can not|barred|only|must|should|required?|requires|requirement|need(?:s|ed)?|eligib\w*|criteri\w*|cut-?off|minimum|maximum|at least|at most|no more than|not more than|not below|allowed|permitted|only (?:for|students|candidates|open)|open (?:to|for)|qualif\w*|mandatory|not eligible|ineligible|disqualif\w*|barred|cannot apply|can apply|may apply|shall)\b/i;
 
+export function romanOrInt(s: string): number { if (/^\d+$/.test(s)) return +s; const v: Record<string, number> = { I: 1, V: 5, X: 10 }; let t = 0; const u = s.toUpperCase(); for (let i = 0; i < u.length; i++) { const a = v[u[i]], b = v[u[i + 1]] ?? 0; t += a < b ? -a : a; } return t; }
 // ---------- dates and degrees ----------
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 export function parseDate(s: string): number | null {
@@ -190,6 +191,7 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
       if (sem) { const cr = out.find((x) => x.attr === "cgpa"); if (cr) cr.upToSem = +sem[1]; }
     }
     numericAttr("attendance", RX.attendance, (n) => n.v > 1 && n.v <= 100, ">=");
+    { const sm = RX.attendance.test(c) && c.match(/\b(?:semester|sem)\s*([IVX]{1,4}|\d{1,2})\b/i); const cr = out.find((x) => x.attr === "attendance"); if (sm && cr && cr.text === c) (cr as any).sem = romanOrInt(sm[1]); }
     const pctOk = (n: Num) => (n.pct || n.v > 10) && n.v <= 100;
     const orDiploma = /\b(or|\/)\s*diploma\b/i.test(c);
     numericAttr("ug", RX.ug, pctOk, ">=");
@@ -199,6 +201,7 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
     // backlogs: active vs history
     for (const p of parts) {
       const mb = p.match(RX.backlog); if (!mb) continue;
+      if (/\bhistory of (?:backlogs?|arrears?|kts?)\b[^.;)]{0,20}\b(?:is |are )?(?:permitted|allowed|accepted|not considered|no bar|fine)\b/i.test(p) || /\b(?:permitted|allowed)\b[^.;)]{0,10}\bhistory of (?:backlogs?|arrears?)/i.test(p)) continue;
       const history = (RX.backlogHistory.test(p) || /\b(ever|even if (?:since )?cleared|at any (?:time|point)|in the past|including cleared|cleared or not)\b/i.test(c)) && !/\b(active|current|live|pending|standing|outstanding|uncleared)\b/i.test(p);
       const attr: Attr = history ? "backlog_history" : "backlogs";
       const mt = c.match(/\b(?:more than|above|over|exceeding)\s+(\d+|one|two|three|four)\s+(?:active\s+|standing\s+|live\s+|pending\s+)?(?:backlogs?|arrears?|kts?)\b/i);
@@ -210,6 +213,7 @@ export function criteriaFromPolicy(doc: Doc): Criterion[] {
       const w = p.match(/\b(one|two|three|four|five)\b/i);
       if (w && REQ_RX.test(c)) { let op = comparatorFor(p, 0, "<="); if (op === ">=" || op === ">") op = "<="; add(attr, op, WORDNUM[w[1].toLowerCase()], c); }
     }
+    if (/\b(?:cleared|passed)\s+all\s+(?:the\s+)?(?:subjects|papers|courses|exams?)\s+in\s+(?:the\s+|their\s+)?first attempt\b|\bwithout any (?:re-?appear|arrear|backlog)s?\b[^.]{0,20}\b(?:ever|history)\b/i.test(c)) add("backlog_history", "<=", 0, c);
     // batch / graduation year
     const yrs = [...c.matchAll(/\b(20[1-4]\d)\b/g)].map((m) => +m[1]);
     if (yrs.length && RX.batch.test(c)) {
@@ -395,8 +399,10 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
         }
       }
     }
+    if (/\bin (?:the |their )?first attempt\b/i.test(c) && /\b(?:passed|cleared)\s+all\b/i.test(c)) add("backlog_history", 0, c);
+    if (/\b(?:second|third|2nd|3rd) attempt\b|\bRA\b|\bre-?appear(?:ed|ance)?\b|\bsupplementary\b[^.]{0,40}\b(?:cleared|passed)\b/.test(c) && !/\bno\b[^.]{0,15}\b(?:re-?appear|RA)\b/i.test(c)) { const i = out.findIndex((f) => f.attr === "backlog_history"); if (i < 0 || out[i].value === 0) { const f = { attr: "backlog_history" as Attr, value: 1, docId: doc.id, text: c }; if (i < 0) out.push(f); else out[i] = f; } }
     // attendance
-    if (RX.attendance.test(c)) { const kwi = c.search(RX.attendance); const nums = numbersIn(c).filter((x) => x.v > 1 && x.v <= 100); const corr = isCorrection ? correctedNumber(c, nums) : undefined; const n = corr ?? pickNum(c, kwi, (x) => x.v > 1 && x.v <= 100, true); if (n) add("attendance", n.v, c); else if (pendingWord.test(c)) add("attendance", "unknown", c); }
+    if (RX.attendance.test(c)) { const kwi = c.search(RX.attendance); const nums = numbersIn(c).filter((x) => x.v > 1 && x.v <= 100); const corr = isCorrection ? correctedNumber(c, nums) : undefined; const n = corr ?? pickNum(c, kwi, (x) => x.v > 1 && x.v <= 100, true); if (n) { add("attendance", n.v, c); const sm = c.match(/\b(?:semester|sem)\s*([IVX]{1,4}|\d{1,2})\b/i); const f = out.find((x) => x.attr === "attendance"); if (f && sm) f.sem = romanOrInt(sm[1]); } else if (pendingWord.test(c)) add("attendance", "unknown", c); }
     for (const [attr, rx] of [["tenth", RX.tenth], ["twelfth", RX.twelfth], ["diploma", RX.diploma], ["ug", RX.ug]] as [Attr, RegExp][]) {
       const m = c.match(rx); if (!m) continue;
       const kwi = m.index ?? 0;

@@ -272,6 +272,14 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     if (corr) correctionIds.add(d.id);
     for (const f of factsFromRecord(d, corr, hints)) facts.push({ ...f, correction: corr, order: d.order, date: dateValue(d), about });
   }
+  // "the grade statement of X dated 22.07.2026 stands withdrawn": facts from that record become unknown
+  for (const d of docs) {
+    if (unofficial.has(d.id)) continue;
+    const m = d.text.match(/\b(?:statement|record|certificate|transcript|grade card|marksheet|mark sheet|extract|result)\b[^.]{0,80}?\bdated\s+([^.,;]+?\d{4})[^.]{0,60}?\b(?:stands |is |has been |are )?(withdrawn|cancelled|void|revoked|rescinded|annulled|suspended)\b/i);
+    if (!m || aboutTarget(d) === "other") continue;
+    const wd = parseDate(m[1]); if (wd == null) continue;
+    for (const f of facts) if (f.docId !== d.id && f.date === wd && !f.correction) { f.value = "unknown"; f.docId = d.id; f.correction = true; f.date = dateValue(d); }
+  }
   const anyTarget = facts.some((f) => f.about === "target");
 
   const results: CriterionResult[] = [];
@@ -326,6 +334,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
       results.push({ ...base, policyId: (cr as any).degreeDoc ?? cr.docId, alsoPolicy: undefined, rule: "CGPA at least " + t.toFixed(1) + " for " + studentDeg, status: ok === null ? "missing" : ok ? "met" : "failed", value: show(f.value, attr), factIds: [f.docId], note: "" });
       continue;
     }
+    if (attr === "attendance" && (cr as any).sem && f.sem && f.sem !== (cr as any).sem) { results.push({ ...base, status: "missing", value: show(f.value, attr) + " (semester " + f.sem + ")", factIds: [], note: "The rule needs semester " + (cr as any).sem + " attendance; the record is for semester " + f.sem + "." }); continue; }
     if (attr === "cgpa" && cr.upToSem && f.sem && f.sem < cr.upToSem) {
       results.push({ ...base, status: "missing", value: show(f.value, attr) + " (through semester " + f.sem + ")", factIds: [f.docId], note: "The rule needs the CGPA through semester " + cr.upToSem + "; the record stops at semester " + f.sem + "." });
       continue;
@@ -374,8 +383,10 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   const open = results.filter((r) => r.status === "missing" || r.status === "conflict");
   if (notEligibilityQ) {
     decision = "insufficient_info";
-    const about = docs.filter((d) => !isPolicyDoc.get(d.id) && !unofficial.has(d.id) && driveTokens.some((t) => mentions(d, t)));
-    evidence = [(about[0] ?? governing[0] ?? docs[0]).id];
+    const words = [...new Set((q.toLowerCase().match(/[a-z]{4,}/g) ?? []).filter((w) => !["what", "when", "where", "which", "time", "does", "will", "should", "could", "there", "their", "about", "drive"].includes(w)))];
+    const scored = docs.filter((d) => !unofficial.has(d.id)).map((d) => ({ d, s: words.filter((w) => d.full.toLowerCase().includes(w)).length + (/\b(time|venue|date|hall|room|\d{1,2}[:.]\d{2})\b/i.test(d.full) && /\b(time|venue|when|where)\b/i.test(q) ? 2 : 0) }));
+    scored.sort((a, b) => b.s - a.s);
+    evidence = [(scored[0]?.d ?? docs[0]).id];
     return { case_id: input.caseId, decision, evidence: evidence.filter(Boolean), explanation: "This is not an eligibility question. Context War answers whether a student qualifies for a drive; the record most related to the question is cited.", trace: { student: studentLabel, drive: driveLabel, criteria: [], docs: [] } };
   } else if (!governing.length || !criteria.size) {
     decision = "insufficient_info";
