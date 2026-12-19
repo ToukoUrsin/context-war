@@ -93,6 +93,16 @@ function docFrom(raw: unknown, order: number, fallbackId?: string): Doc {
     meta = rest.join("; ");
     if (!text && !title) text = meta;
   }
+  // ERP-style "Key: Value" lines: lift the record type, status, issuer and date into the header fields
+  const kvLines = text.split(/\n/).filter((l) => /^\s*[A-Z][A-Za-z /()-]{1,30}:\s*\S/.test(l));
+  if (kvLines.length >= 3) {
+    const kv: Record<string, string> = {};
+    for (const l of kvLines) { const m = l.match(/^\s*([A-Z][A-Za-z /()-]{1,30}):\s*(.+)$/); if (m) kv[m[1].trim().toLowerCase()] = m[2].trim(); }
+    const lift = ["record type", "type", "document type", "status", "issued by", "submitted by", "from", "source", "channel"].filter((k) => kv[k]).map((k) => k + ": " + kv[k]);
+    if (lift.length) type = [type, ...lift].filter(Boolean).join("; ");
+    if (!title && (kv["subject"] || kv["record type"])) title = kv["subject"] ? kv["subject"] : kv["record type"];
+    if (!date && kv["date"]) date = kv["date"];
+  }
   if (!id) id = "D" + (order + 1);
   const full = clean([title, type, date ? "date: " + date : "", meta, text].filter(Boolean).join(". "));
   if (rawIdOut === undefined || rawIdOut === "") rawIdOut = id;

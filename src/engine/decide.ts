@@ -54,6 +54,7 @@ function isUnofficial(d: Doc): boolean {
   const head = (d.title + " " + d.type + " " + d.meta).trim();
   const body = d.text;
   // the issuer decides authority, not the words a record uses about itself
+  if (/\b(?:entered|filled|typed|uploaded|self-entered) by the (?:student|candidate|applicant)\b|\bsubmitted by\s*:?\s*(?:the\s+)?(?:student|candidate|applicant)\b|\b(?:typed|unattested|unsigned) copy\b|\bno erp reference\b|\bfrom\s*:\s*\S*@(?:student\.|gmail|yahoo|outlook|hotmail|rediffmail|icloud|proton)/i.test(d.full)) return true;
   const from = body.match(/^\W*from\s*:?\s*([^."\n:]{2,60}?)(?:\s+to\b|\.|:|"|$)/i);
   if (from && OFFICE.test(from[1]) && !/@(?:gmail|yahoo|outlook|hotmail|rediffmail|icloud|proton)\./i.test(d.full)) return false;
   if (/@(?:gmail|yahoo|outlook|hotmail|rediffmail|icloud|proton)\.|\bpersonal (?:email|gmail|account|phone)\b|\b(?:sent|forwarded|posted|written|shared) by (?:the )?(?:student|candidate|applicant|[A-Z][a-z]+ [A-Z][a-z]+)\b(?![^.]{0,30}\b(?:office|cell|registrar|section)\b)/.test(d.full)) return true;
@@ -218,6 +219,11 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   }
   for (const d of docs) {
     if (unofficial.has(d.id)) continue;
+    // "Supersedes: TPO-26-38804" names another record by its own record number
+    if (!isDraft(d)) for (const m of d.full.matchAll(/\b(?:supersedes|replaces|cancels|withdraws)\s*:?\s*([A-Z]{2,6}[-/][A-Z0-9/-]{3,})/gi)) {
+      const ref = docs.find((x) => x.id !== d.id && new RegExp("\\b(?:record id|ref(?:erence)?(?: no\\.?)?|circular no\\.?)\\s*:?\\s*" + escapeRx(m[1]) + "\\b", "i").test(x.full));
+      if (ref && pool.includes(ref)) supersededIds.add(ref.id);
+    }
     for (const m of d.full.matchAll(/\b(?:replaces|supersedes|overrides|withdraws|cancels|in place of|instead of)\s+(?:the\s+)?(?:earlier\s+|previous\s+|draft\s+)?(?:document|doc|record|policy|notice|circular)?\s*\(?([A-Za-z]{0,6}[-_ ]?\d{1,4})\)?/gi)) {
       const ref = docs.find((x) => x.id.toLowerCase() === m[1].toLowerCase());
       if (ref && ref.id !== d.id && pool.includes(ref)) supersededIds.add(ref.id);
@@ -348,7 +354,13 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     if (pf.status === "missing" && attr === "cgpa" && (cr as any).altPct != null) { const ug = pickFacts("ug"); if (ug.status === "ok" && typeof ug.facts[0].value === "number") { const ok = (ug.facts[0].value as number) >= (cr as any).altPct - 1e-9; results.push({ ...base, rule: rule + " (or " + (cr as any).altPct + "%)", status: ok ? "met" : "failed", value: ug.facts[0].value + "%", factIds: [ug.facts[0].docId], note: "Met through the percentage alternative." }); continue; } }
     if (pf.status === "missing" && attr === "ug") { const conv = cr.conv ?? criteriaFromPolicyConv.get(cr.docId) ?? convDoc?.conv; const convFrom = cr.conv || criteriaFromPolicyConv.get(cr.docId) ? null : convDoc?.id; const cg = pickFacts("cgpa"); if (conv && cg.status === "ok" && typeof cg.facts[0].value === "number") { const pct = +(((cg.facts[0].value as number) - conv[0]) * conv[1]).toFixed(2); const ok = evaluate(cr, pct); results.push({ ...base, status: ok ? "met" : "failed", value: pct + "% (from CGPA " + cg.facts[0].value + " by the stated formula)", factIds: [...(convFrom ? [convFrom] : []), cg.facts[0].docId], note: "" }); continue; } }
     if (pf.status === "missing" && (SOFT.has(attr) && !(attr === "batch" && cr.soft === false) || cr.soft === true)) { results.push({ ...base, status: "met", value: "no record says otherwise", factIds: [], note: "Nothing in the packet shows this rule is broken." }); continue; }
-    if (pf.status === "missing") { results.push({ ...base, status: "missing", factIds: [], note: "No official record gives this." }); continue; }
+    if (pf.status === "missing") {
+      // cite the record that comes closest (a CGPA where a percentage is asked, an SGPA where a CGPA is asked)
+      let near: string[] = [];
+      if (attr === "ug") { const cg = pickFacts("cgpa"); if (cg.status === "ok") near = [cg.facts[0].docId]; }
+      if (attr === "cgpa") { const d = docs.find((x) => !unofficial.has(x.id) && aboutTarget(x) === "target" && /\bsgpa\b|\bgpa\b/i.test(x.full) && !isPolicyDoc.get(x.id)); if (d) near = [d.id]; }
+      results.push({ ...base, status: "missing", factIds: near, note: near.length ? "The record gives a different measure, not the one the rule asks for." : "No official record gives this." }); continue;
+    }
     if (pf.status === "conflict") {
       const evals = pf.facts.map((f) => evaluate(cr, f.value, f.extra, f.dob));
       if (evals.every((e) => e === true)) results.push({ ...base, status: "met", value: show(pf.facts[0].value, attr), factIds: [pf.facts[0].docId], note: "Records differ but all meet the rule." });
