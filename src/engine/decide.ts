@@ -1,5 +1,5 @@
 import { Doc, CaseInput } from "./normalize";
-import { parseDate, Attr, ATTR_LABEL, Criterion, Fact, criteriaFromPolicy, factsFromRecord, evaluate, REQ_RX, splitClauses } from "./extract";
+import { branchesIn, parseDate, Attr, ATTR_LABEL, Criterion, Fact, criteriaFromPolicy, factsFromRecord, evaluate, REQ_RX, splitClauses } from "./extract";
 
 export type Kind = "policy" | "draft_policy" | "record" | "correction" | "message" | "other";
 export interface DocView { id: string; kind: Kind; authority: "governing" | "superseded" | "official" | "not_evidence" | "unrelated"; about: "target" | "other" | "none"; note: string; }
@@ -18,9 +18,9 @@ const OFFICE = /\b(registrar|exam(?:ination)?s? (?:cell|branch|section|office|de
 const DRAFT = /\b(draft|proposed|tentative|provisional|preliminary|under (?:review|discussion|consideration)|not (?:yet )?(?:final|approved|official)|for discussion|superseded|outdated|obsolete|withdrawn|old version|previous version|earlier version|deprecated|rescinded|replaced by|no longer (?:valid|applies|applicable|in force)|archived|expired|invalid|cancelled|v0\.\d)\b/i;
 const FINAL = /\b(final|approved|ratified|published|notified|current|effective|confirmed|in force|official)\b/i;
 const CORRECTION = /\b(supplementary (?:exam(?:ination)?|result)s?[^.]{0,60}\b(?:cleared|passed)|(?:cleared|passed)[^.]{0,60}\bsupplementary|update to|official update|superseding|supersedes|reset to|revoked|rescinded|withdrawn|correction|corrected|corrigendum|errat\w*|amend\w*|rectif\w*|revised (?:record|entry|transcript|marks?|grade|cgpa|result)|updated (?:record|entry|transcript|marks?|grade|cgpa|result)|re-?evaluat\w*|revaluat\w*|supersed\w*|replaces|in place of|instead of|wrongly|incorrectly|clerical error|typo|data entry error|should (?:read|have been))\b/i;
-const POLICY_HINT = /\b(polic(?:y|ies)|criteria|eligibility|circular|notice|notification|guidelines?|rules?|job description|jd|drive (?:details|requirements|announcement)|hiring (?:criteria|requirements)|recruitment (?:drive|notice))\b/i;
+const POLICY_HINT = /\b(eligible branches|polic(?:y|ies)|criteria|eligibility|circular|notice|notification|guidelines?|rules?|job description|jd|drive (?:details|requirements|announcement)|hiring (?:criteria|requirements)|recruitment (?:drive|notice))\b/i;
 
-const STOP = new Set(["Does", "Do", "Is", "Are", "Can", "Could", "Should", "Will", "Would", "May", "Might", "Has", "Have", "Was", "Were", "The", "A", "An", "For", "To", "Of", "In", "On", "At", "By", "And", "Or", "Not", "Which", "What", "Who", "Whether", "Check", "Please", "Tell", "Decide", "Determine", "Verify", "Confirm", "Student", "Students", "Drive", "Placement", "Campus", "Company", "Eligible", "Eligibility", "Qualify", "Qualifies", "Apply", "Sit", "Interview", "Round", "Final", "Policy", "Record", "Records", "CGPA", "GPA", "Mr", "Ms", "Mrs", "Dr", "Miss", "I", "Given", "Based", "As", "Per", "B", "Tech", "Ltd", "Pvt", "Inc", "Technologies", "Solutions", "Labs", "Systems", "Software", "Services", "Corp", "Group", "Hiring", "Recruitment", "Program", "Programme", "Batch", "Branch", "Dec", "Jan", "Feb", "Mar", "Apr", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "December", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "SDE", "Engineer", "Analyst", "Role", "Intern", "Internship", "Trainee", "Graduate", "Associate", "Developer", "Under", "With", "From", "This", "That", "If", "Then", "Into", "Their", "His", "Her", "No", "Reg", "Roll", "Regd", "Cell", "Office", "Section", "Exam", "Registrar", "Department", "College", "Institute", "University", "Team", "Committee", "Notice", "Allow", "Let", "Officer", "Coordinator", "Board", "Status", "Ok", "Okay", "Eligible?"]);
+const STOP = new Set(["Does", "Do", "Is", "Are", "Can", "Could", "Should", "Will", "Would", "May", "Might", "Has", "Have", "Was", "Were", "The", "A", "An", "For", "To", "Of", "In", "On", "At", "By", "And", "Or", "Not", "Which", "What", "Who", "Whether", "Check", "Please", "Tell", "Decide", "Determine", "Verify", "Confirm", "Student", "Students", "Drive", "Placement", "Campus", "Company", "Eligible", "Eligibility", "Qualify", "Qualifies", "Apply", "Sit", "Interview", "Round", "Final", "Policy", "Record", "Records", "CGPA", "GPA", "Mr", "Ms", "Mrs", "Dr", "Miss", "I", "Given", "Based", "As", "Per", "B", "Tech", "Ltd", "Pvt", "Inc", "Technologies", "Solutions", "Labs", "Systems", "Software", "Services", "Corp", "Group", "Hiring", "Recruitment", "Program", "Programme", "Batch", "Branch", "Dec", "Jan", "Feb", "Mar", "Apr", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "December", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "SDE", "Engineer", "Analyst", "Role", "Intern", "Internship", "Trainee", "Graduate", "Associate", "Developer", "Under", "With", "From", "This", "That", "If", "Then", "Into", "Their", "His", "Her", "No", "Reg", "Roll", "Two", "Three", "Both", "My", "Our", "Sir", "Madam", "Actually", "Just", "Also", "Hi", "Hello", "Pls", "Please", "Ok", "Kindly", "Regd", "Cell", "Office", "Section", "Exam", "Registrar", "Department", "College", "Institute", "University", "Team", "Committee", "Notice", "Allow", "Let", "Officer", "Coordinator", "Board", "Status", "Ok", "Okay", "Eligible?"]);
 function personTokens(q: string): string[] {
   return [...q.matchAll(/\b([A-Z][a-z]+(?:[-'][A-Z]?[a-z]+)?)\b/g)].map((m) => m[1]).filter((w) => !STOP.has(w));
 }
@@ -94,7 +94,7 @@ function policyScore(d: Doc): number {
   if (POLICY_HINT.test(d.full)) s += 3;
   s += Math.min(crit * 2, 4);
   if (/\b(students?|candidates?|applicants?)\b[^.]{0,40}\b(must|should|need|required|eligible|allowed|with)\b/i.test(d.text)) s += 2;
-  if (/\b(minimum|at least|cut-?off|or above|or higher|not below|no more than|at most|maximum|required|must)\b/i.test(d.text)) s += 2;
+  if (/\b(minimum|at least|cut-?off|or above|or higher|not below|no more than|at most|maximum|required|must|only)\b/i.test(d.text) || /\d\s*\+/.test(d.text)) s += 2;
   // looks like a student's record rather than a rule
   if (/\b(roll|reg(?:istration)?\.? no|enrol(?:l)?ment|usn)\b|\b\d{2}[A-Z]{2,4}\d{2,4}\b/i.test(d.full)) s -= 4;
   if (/\b(has|had|scored|obtained|secured|holds|got|achieved)\b[^.]{0,30}\b(cgpa|gpa|backlogs?|attendance|marks|offer)/i.test(d.text)) s -= 3;
@@ -128,7 +128,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   // capitalised runs in the question ("Asha Raman", "Nexa Technologies")
   const runs: { words: string[]; start: number; end: number }[] = [];
   for (const m of q.matchAll(/\b[A-Z][a-zA-Z'-]*(?:\s+(?:[A-Z][a-zA-Z'-]*|&|of|and|de|van|von|bin))*\b/g)) {
-    const words = m[0].split(/\s+/).filter((w) => !STOP.has(w) && /^[A-Z]/.test(w));
+    const words = m[0].split(/\s+/).filter((w) => !STOP.has(w) && /^[A-Z]/.test(w) && !(/^[A-Z&]{2,5}$/.test(w) && branchesIn(w).length) && !/^(Mech|Mechanical|Civil|Comp|Computer|Electrical|Electronics|IT|CSE|ECE|EEE|Chemical|Aero|Auto|Biotech)$/i.test(w));
     if (words.length) runs.push({ words, start: m.index ?? 0, end: (m.index ?? 0) + m[0].length });
   }
   const scoreRun = (r: { words: string[]; start: number; end: number }) => {
@@ -169,6 +169,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     }
     if (hasLast && last && /\b(mr|ms|mrs|miss)\.?\s+/i.test(d.full)) return "target";
     if (!hasFirst && personPairs(d.title + " - " + d.text).length) return "other";
+    if (!hasFirst && /^([A-Z][a-z]{2,})\s*(?:-|:|\u2013|'s)\s/.test(d.title || d.text) && !STOP.has(RegExp.$1) && !/^(Exam|Registrar|Placement|Policy|Final|Draft|Notice|Circular|Email|Message|Chat|Note|Record|Result|Transcript|Profile|Update|Correction|Addendum|Office|Cell|Academic|Training|University|College)$/.test(RegExp.$1) && !driveTokens.includes(RegExp.$1)) return "other";
     return "none";
   };
 
@@ -228,6 +229,8 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   const ordered = [...governing].sort((a, b) => (isAmend(a) ? 1 : 0) - (isAmend(b) ? 1 : 0) || (dateValue(a) ?? 0) - (dateValue(b) ?? 0) || a.order - b.order);
   const criteriaFromPolicyConv = new Map<string, [number, number]>();
   for (const p of governing) { const cs: any = criteriaFromPolicy(p); if (cs._conv) criteriaFromPolicyConv.set(p.id, cs._conv); }
+  let convDoc: { id: string; conv: [number, number] } | null = null;
+  for (const d of docs) { if (unofficial.has(d.id)) continue; const f = d.full.match(/percentage(?:\s+equivalent)?\s*=\s*\(?\s*(?:cgpa|cgpi|gpa)\s*[-\u2212]\s*(\d+(?:\.\d+)?)\s*\)?\s*[x\u00d7*]\s*(\d+(?:\.\d+)?)/i) || d.full.match(/percentage(?:\s+equivalent)?\s*=\s*(?:cgpa|cgpi|gpa)\s*[x\u00d7*]\s*(\d+(?:\.\d+)?)/i); if (f) { convDoc = { id: d.id, conv: f.length === 3 ? [parseFloat(f[1]), parseFloat(f[2])] : [0, parseFloat(f[1])] }; break; } }
   const criteria = new Map<Attr, Criterion>();
   const addedDegrees = new Set<string>();
   const rivals = new Map<Attr, Criterion[]>();   // equal-authority finals that disagree
@@ -319,7 +322,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     const degFact = facts.find((x) => x.attr === "degree" && x.about !== "other" && Array.isArray(x.value));
     const studentDeg = degFact ? (degFact.value as string[])[0] : undefined;
     if (attr === "branch" && studentDeg && addedDegrees.has(studentDeg)) { results.push({ ...base, status: "met", value: studentDeg + " (branch rule is for the original programmes)", factIds: [], note: "An addendum admits " + studentDeg + " students." }); continue; }
-    if (pf.status === "missing" && attr === "ug") { const conv = cr.conv ?? (criteriaFromPolicyConv.get(cr.docId)); const cg = pickFacts("cgpa"); if (conv && cg.status === "ok" && typeof cg.facts[0].value === "number") { const pct = +(((cg.facts[0].value as number) - conv[0]) * conv[1]).toFixed(2); const ok = evaluate(cr, pct); results.push({ ...base, status: ok ? "met" : "failed", value: pct + "% (from CGPA " + cg.facts[0].value + " by the policy's formula)", factIds: [cg.facts[0].docId], note: "" }); continue; } }
+    if (pf.status === "missing" && attr === "ug") { const conv = cr.conv ?? criteriaFromPolicyConv.get(cr.docId) ?? convDoc?.conv; const convFrom = cr.conv || criteriaFromPolicyConv.get(cr.docId) ? null : convDoc?.id; const cg = pickFacts("cgpa"); if (conv && cg.status === "ok" && typeof cg.facts[0].value === "number") { const pct = +(((cg.facts[0].value as number) - conv[0]) * conv[1]).toFixed(2); const ok = evaluate(cr, pct); results.push({ ...base, status: ok ? "met" : "failed", value: pct + "% (from CGPA " + cg.facts[0].value + " by the stated formula)", factIds: [...(convFrom ? [convFrom] : []), cg.facts[0].docId], note: "" }); continue; } }
     if (pf.status === "missing" && (SOFT.has(attr) && !(attr === "batch" && cr.soft === false) || cr.soft === true)) { results.push({ ...base, status: "met", value: "no record says otherwise", factIds: [], note: "Nothing in the packet shows this rule is broken." }); continue; }
     if (pf.status === "missing") { results.push({ ...base, status: "missing", factIds: [], note: "No official record gives this." }); continue; }
     if (pf.status === "conflict") {
@@ -376,8 +379,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     else results.push({ ...base, status: e ? "met" : "failed", value: show(f.value, attr), factIds: [f.docId], note: f.correction ? "Value from an official correction." : "" });
   }
 
-  const notEligibilityQ = q && !/\b(eligib\w*|qualif\w*|apply|sit|register|allowed|allow|meet|meets|criteria|ok for|okay for|can|could|should|will|does|is|participate|attend|appear)\b/i.test(q) && /\b(what|when|where|which|how|who|time|venue|date|salary|ctc|package|location|bond)\b/i.test(q)
-    || /^\s*(what|when|where|which|how much|how many|who)\b/i.test(q) && !/\b(eligib\w*|qualif\w*|criteria)\b/i.test(q);
+  const notEligibilityQ = !!q && /\b(time|timing|venue|when|where|salary|ctc|package|location|bond|schedule|hall|room|date of the|dress code|documents? to bring)\b/i.test(q) && !/\b(eligib\w*|qualif\w*|criteria|allowed to|can \w+ (?:apply|sit|attend|register|appear))\b/i.test(q);
   let decision: Result["decision"];
   let evidence: string[] = [];
   const failed = results.filter((r) => r.status === "failed");
