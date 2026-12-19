@@ -4,7 +4,7 @@ primary_region = "fra"
 [env]
   LLM_TIMEOUT_MS = "8000"
   LLM_BUDGET_USD = "6"
-  LLM_PER_MIN = "28"
+  LLM_PER_MIN = "200"
 
 [build]
 
