@@ -1,11 +1,11 @@
 {
- "engine_commit": "4c0faf2",
- "commit": "4c0faf2",
- "measured_at": "2026-12-19T05:45:15.857Z",
+ "engine_commit": "27e7c19",
+ "commit": "27e7c19",
+ "measured_at": "2026-12-19T05:56:15.097Z",
  "repo": "https://github.com/ToukoUrsin/context-war",
  "sets": {
   "dev": {
-   "cases": 726,
+   "cases": 731,
    "mean_score": 99.2,
    "decision_accuracy_pct": 99.9,
    "mean_evidence_points": 59.2,
@@ -29,36 +29,36 @@
  "baselines": {
   "dev": {
    "always_insufficient": {
-    "cases": 726,
-    "mean_score": 31.2,
-    "decision_accuracy_pct": 28.8,
-    "mean_evidence_points": 19.7,
+    "cases": 731,
+    "mean_score": 31.3,
+    "decision_accuracy_pct": 28.7,
+    "mean_evidence_points": 19.8,
     "invalid": 0,
     "engine_minus_baseline_ci95": [
-     66,
-     69.5
+     66.4,
+     69.1
     ]
    },
    "keyword_grab": {
-    "cases": 726,
+    "cases": 731,
     "mean_score": 49,
-    "decision_accuracy_pct": 34.7,
-    "mean_evidence_points": 35.1,
+    "decision_accuracy_pct": 34.6,
+    "mean_evidence_points": 35.2,
     "invalid": 7,
     "engine_minus_baseline_ci95": [
-     48,
-     51.5
+     47.4,
+     51.7
     ]
    },
    "no_authority_rules": {
-    "cases": 726,
-    "mean_score": 80.6,
-    "decision_accuracy_pct": 69.1,
+    "cases": 731,
+    "mean_score": 80.7,
+    "decision_accuracy_pct": 69.4,
     "mean_evidence_points": 53,
     "invalid": 0,
     "engine_minus_baseline_ci95": [
-     16.8,
-     20
+     15.8,
+     20.2
     ]
    }
   },
@@ -148,5 +148,5 @@
    "value": "76.9"
   }
  ],
- "note": "Test packets were written and labelled by separate AI agents from the problem statement alone. They are ours, not the organiser's: the organiser's qualifying cases are hidden. Packets used while building: 726, mean 99.2. Held-out packets (never opened while building): 60, mean 98.8. Final packets (written last, run once on reader 4c0faf2): 60, mean 95. Commit 4c0faf2."
+ "note": "Test packets were written and labelled by separate AI agents from the problem statement alone. They are ours, not the organiser's: the organiser's qualifying cases are hidden. Packets used while building: 731, mean 99.2. Held-out packets (never opened; their totals were used to choose fixes): 60, mean 98.8. Final packets (written last, run once on reader 4c0faf2): 60, mean 95. Commit 27e7c19."
 }
