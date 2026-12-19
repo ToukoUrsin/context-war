@@ -26,7 +26,7 @@ function personTokens(q: string): string[] {
 }
 function rollNumbers(s: string): string[] {
   // roll / registration numbers (21CS031, SIT23CS014, MCA25-031, 2022B0417, 21-0417); course codes like EC302 or CS3602 are not rolls
-  const out = [...s.matchAll(/\b([A-Z]{2,6}\/\d{2}\/[A-Z]{2,4}\/\d{2,4}|(?:[A-Z]{2,4}-?)?\d{2}[A-Z]{2,4}-?\d{2,4}|\d{4}[A-Z]{1,4}\d{2,4}|\d{2}-\d{3,5}|[A-Z]\d{6,9}|[A-Z]{2,4}\d{2}-\d{3})\b/gi)].map((m) => m[1].toUpperCase());
+  const out = [...s.matchAll(/\b([A-Z]{2,6}\/\d{2}\/[A-Z]{2,4}\/\d{2,4}|[A-Z]{2,6}\/\d{2}\/\d{3,5}|(?:[A-Z]{2,4}-?)?\d{2}[A-Z]{2,4}-?\d{2,4}|\d{4}[A-Z]{1,4}\d{2,4}|\d{2}-\d{3,5}|[A-Z]\d{6,9}|[A-Z]{2,4}\d{2}-\d{3})\b/gi)].map((m) => m[1].toUpperCase());
   for (const m of s.matchAll(/\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s*\(([A-Z0-9][A-Z0-9-]{3,})\)/g)) if (/\d/.test(m[1]) && /[A-Z]/.test(m[1])) out.push(m[1].toUpperCase());
   for (const m of s.matchAll(/\b(?:roll|reg(?:istration)?|enrol(?:l)?ment|usn)\b\.?\s*(?:no\b\.?|number\b|#)?\s*[:#-]?\s*(?=[A-Z0-9-]*\d)([A-Z0-9][A-Z0-9-]{3,})\b/gi)) out.push(m[1].toUpperCase());
   return [...new Set(out)];
@@ -95,7 +95,7 @@ function isDraft(d: Doc): boolean {
   // phrases that mention a draft only to replace it are final signals
   const strip = (s: string) => s.replace(/\b(supersed\w*|replac\w*|overrid\w*|in place of|instead of)\b[^.;]{0,40}\bdraft\w*/gi, " FINAL ").replace(/\bdraft\w*\b[^.;]{0,40}\b(?:stands|has been|is hereby|is now|now stands)\s+(?:withdrawn|cancelled|canceled|superseded|scrapped|void)\b/gi, " FINAL ").replace(/\bnot (?:yet )?(?:final|approved|official)\b|\bnon-?final\b|\bpre-?final\b|\b(?:final|approved)\s+nahi(?:n)?\b|\bfinal\b[^.]{0,30}\babhi baaki\b/gi, " DRAFTMARK ");
   const h = strip(head), l = strip(lead), all = strip(d.text);
-  const DR = /\b(draft|proposed|tentative|provisional|preliminary|for (?:discussion|comments?|review|feedback)|under (?:review|discussion|consideration)|do not circulate|working copy|DRAFTMARK|outdated|obsolete|old version|previous version|earlier version|deprecated|archived|v0\.\d)\b/gi;
+  const DR = /\b(draft|proposed|tentative|provisional|preliminary|last (?:year|season)'?s?|previous (?:year|season)'?s?|placement statistics|for the naac file|for (?:discussion|comments?|review|feedback)|under (?:review|discussion|consideration)|do not circulate|working copy|DRAFTMARK|outdated|obsolete|old version|previous version|earlier version|deprecated|archived|v0\.\d)\b/gi;
   const DRH = /\b(superseded|withdrawn|rescinded|cancelled|expired|no longer (?:valid|applies|applicable|in force))\b/gi;
   const FI = /\b(final|FINAL|approved|ratified|published|notified|in force|effective|official notice)\b/gi;
   const ds = (h.match(DR)?.length ?? 0) * 2 + (h.match(DRH)?.length ?? 0) * 2 + (l.match(DR)?.length ?? 0) * 2 + ((all.match(/DRAFTMARK/g)?.length ?? 0) > 0 && !/DRAFTMARK/.test(l) ? 3 : 0) + (all.match(/\b(this (?:is a )?draft|has been (?:withdrawn|superseded|replaced)|is superseded|stands withdrawn)\b/gi)?.length ?? 0) * 2;
@@ -133,6 +133,8 @@ export interface SolveOptions { ignoreAuthority?: boolean }
 export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   const { docs, question } = input;
   let q = (question || "").replace(/\(([^)]*\b(?:also|packet|other|ignore|not about)\b[^)]*)\)/gi, " ");
+  // middle initials ("Deepika T. Chowdary") are not name parts of their own
+  q = q.replace(/\b([A-Z][a-z]+)\s+(?:[A-Z]\.\s*){1,2}(?=[A-Z][a-z])/g, "$1 ");
   // a lower-case question ("is arjun nair eligible for quantiva?"): restore capitals from the packet
   // lower-case names in the question ("helixa motors drive - is Lakshmi eligible?"): restore capitals the packet uses
   {
@@ -173,6 +175,8 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
     if (policyHits && !recordHits) drive += 2;
     if (recordHits && !policyHits) drive -= 2;
     if (/\b(is|does|can|should|will|would|has|may|was)\s+$/.test(before)) drive -= 3;
+    // a name followed by its roll number in brackets is the student
+    if (/^\s*[\[(]\s*(?:roll\s*(?:no\.?)?\s*)?[A-Z0-9][A-Z0-9/-]{3,}\s*[\])]/i.test(after) && /\d/.test(after.slice(0, 20))) drive -= 4;
     return drive;
   };
   const scored = runs.map((r) => ({ r, s: scoreRun(r) })).filter((x) => !(q.slice(Math.max(0, x.r.start - 1), x.r.start) === "(" && q.slice(x.r.end, x.r.end + 1) === ")"));
