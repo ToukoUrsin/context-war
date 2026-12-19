@@ -436,6 +436,7 @@ export function factsFromRecord(doc: Doc, isCorrection: boolean, hints: Hints = 
     }
     // branch
     if (RX.branch.test(c) || /\b(b\.?\s?tech|b\.?\s?e\.?|be|btech|b\.?\s?sc|m\.?\s?sc|bca|mca|mba|b\.?\s?com|student of|studying|enrolled in|enrolment|admitted|engineering)\b/i.test(c)) { const br = branchesIn(c.replace(/\b(?:with )?(?:a )?(?:minor|honou?rs|specialisation|specialization|elective|open elective)\s+(?:degree\s+)?in\s+[A-Z][A-Za-z ]+/g, " ")); if (br.length === 1) add("branch", br, c); else if (br.length === 2 && br.includes("ME") && /\bmech/i.test(c) === false) add("branch", br.filter((b) => b !== "ME"), c); }
+    if (!out.some((f) => f.attr === "branch") && !REQ_RX.test(c)) { const seg = c.split(/\s*[,;]\s*/).filter((s) => s.split(/\s+/).length <= 4 && branchesIn(s).length === 1 && !/\d/.test(s)); if (seg.length === 1 && /\b(cgpa|gpa|batch|backlogs?|arrears?|20\d\d|roll)\b/i.test(c)) add("branch", branchesIn(seg[0]), c); }
     if (!out.some((f) => f.attr === "branch") && !REQ_RX.test(c)) { const br = branchesIn(c); if (br.length === 1 && /,\s*[A-Z&]{2,5}\s*,|\(\s*[A-Z&]{2,5}\s*\)|^\s*[A-Z&]{2,5}\b|\b[A-Z&]{2,5}\s*,\s*(?:cgpa|batch|20\d\d)/.test(c)) add("branch", br, c); }
     // placed
     if (RX.placed.test(c) && !(/\bplaced students status\b/i.test(c) && !/\b(is|was|has been|got|accepted|holds?|status\s*:)\b/i.test(c))) {
