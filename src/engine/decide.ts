@@ -26,7 +26,7 @@ function personTokens(q: string): string[] {
 }
 function rollNumbers(s: string): string[] {
   // roll / registration numbers (21CS031, SIT23CS014, MCA25-031, 2022B0417, 21-0417); course codes like EC302 or CS3602 are not rolls
-  const out = [...s.matchAll(/\b((?:[A-Z]{2,4}-?)?\d{2}[A-Z]{2,4}-?\d{2,4}|\d{4}[A-Z]{1,4}\d{2,4}|\d{2}-\d{3,5}|[A-Z]\d{6,9}|[A-Z]{2,4}\d{2}-\d{3})\b/gi)].map((m) => m[1].toUpperCase());
+  const out = [...s.matchAll(/\b([A-Z]{2,6}\/\d{2}\/[A-Z]{2,4}\/\d{2,4}|(?:[A-Z]{2,4}-?)?\d{2}[A-Z]{2,4}-?\d{2,4}|\d{4}[A-Z]{1,4}\d{2,4}|\d{2}-\d{3,5}|[A-Z]\d{6,9}|[A-Z]{2,4}\d{2}-\d{3})\b/gi)].map((m) => m[1].toUpperCase());
   for (const m of s.matchAll(/\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)?\s*\(([A-Z0-9][A-Z0-9-]{3,})\)/g)) if (/\d/.test(m[1]) && /[A-Z]/.test(m[1])) out.push(m[1].toUpperCase());
   for (const m of s.matchAll(/\b(?:roll|reg(?:istration)?|enrol(?:l)?ment|usn)\b\.?\s*(?:no\b\.?|number\b|#)?\s*[:#-]?\s*(?=[A-Z0-9-]*\d)([A-Z0-9][A-Z0-9-]{3,})\b/gi)) out.push(m[1].toUpperCase());
   return [...new Set(out)];
@@ -207,7 +207,17 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   const linkedRolls = new Set<string>(qRolls);
   const rollLink = new Map<string, string>();   // roll -> the record that ties it to the student's name
   for (const d of docs) if (aboutTargetByName(d) === "target" && !isUnofficial(d)) { const rs = rollNumbers(d.full); if (rs.length === 1) { linkedRolls.add(rs[0]); if (!rollLink.has(rs[0])) rollLink.set(rs[0], d.id); } }
+  // two students with the same name: the question's branch picks the roll; records of the other roll are about someone else
+  const excludedRolls = new Set<string>();
+  if (!qRolls.length && linkedRolls.size > 1) {
+    const qb = branchesIn(q);
+    if (qb.length === 1) {
+      const keep = [...linkedRolls].filter((r) => { const src = docs.find((d) => d.id === rollLink.get(r)); const bs = src ? branchesIn(src.full) : []; return bs.includes(qb[0]); });
+      if (keep.length && keep.length < linkedRolls.size) for (const r of [...linkedRolls]) if (!keep.includes(r)) { excludedRolls.add(r); linkedRolls.delete(r); }
+    }
+  }
   const aboutTarget = (d: Doc): "target" | "other" | "none" => {
+    if (excludedRolls.size) { const rs0 = rollNumbers(d.full); if (rs0.length && rs0.every((r) => excludedRolls.has(r))) return "other"; }
     // a roll range ("21IT120-21IT135", "21IT120 to 21IT135") that contains the student's roll
     for (const m of d.full.matchAll(/\b([A-Z0-9]{0,6}?[A-Z]{1,6})(\d{2,4})\s*(?:-|\u2013|to|through)\s*(?:\1)?(\d{2,4})\b/gi)) for (const r of linkedRolls) { const mr = r.match(/^([A-Z0-9]{0,6}?[A-Z]{1,6})(\d{2,4})$/i); if (mr && mr[1].toUpperCase() === m[1].toUpperCase() && +mr[2] >= +m[2] && +mr[2] <= +m[3] && m[2].length === mr[2].length) return "target"; }
     const byName = aboutTargetByName(d);
@@ -312,7 +322,7 @@ export function solve(input: CaseInput, opts: SolveOptions = {}): Result {
   const facts: FactRec[] = [];
   const correctionIds = new Set<string>();
   const knownOthers = new Set<string>();
-  for (const d of docs) for (const m of d.full.matchAll(/\b([A-Z][a-z]+)\s+([A-Z][a-z]+)\s*(?:\(|,\s*roll)/g)) if (!(studentTokens[0] === m[1] && (studentTokens.length === 1 || studentTokens[studentTokens.length - 1] === m[2]))) knownOthers.add(m[1] + " " + m[2]);
+  for (const d of docs) for (const m of d.full.matchAll(/\b([A-Z][a-z]+)\s+([A-Z][a-z]+)\s*(?:\((?=[^)]{0,30}\d)|,\s*roll)/g)) if (!(studentTokens[0] === m[1] && (studentTokens.length === 1 || studentTokens[studentTokens.length - 1] === m[2]))) knownOthers.add(m[1] + " " + m[2]);
   const otherInClause = (c: string) => {
     if (!studentTokens.length && !qRolls.length && linkedRolls.size === 0) return false;
     const has = (t: string) => new RegExp("\\b" + escapeRx(t) + "\\b").test(c);
