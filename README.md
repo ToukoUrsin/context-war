@@ -71,6 +71,21 @@ The test packets are ours, not the organiser's: separate AI agents wrote and lab
 - **Held-out** sets (`tests/heldout/`, F and G) were never opened case by case, but their totals were read while choosing between fixes, so they are a validation number and read optimistic.
 - **Building** sets (`tests/cases/`) were read case by case while building, including every packet that judge and stranger agents found failing on the live URL.
 
+### Stress test: fresh writers, unfamiliar formats
+
+After submission (19 Dec), pairs of new writer agents that had never seen the reader or any test packet each wrote 60 packets from the problem statement alone, told to make them as unlike tidy packets as they could while staying fair. Each pair was committed unread and run once, on the deployed reader and on the candidate reader; a new version went live only if it scored higher on the pair it had never seen. The pair was then opened, its misses fixed as classes (never single cases), and it joined the building sets.
+
+<!--stress-->
+| Pair | What the writers were asked for | Deployed reader | Candidate reader | Difference (95% CI) |
+|---|---|---|---|---|
+| r1 | OCR'd scans, email threads, mixed languages; contradictions, exceptions, odd questions | 69.4 | (first run) | |
+| r2 | CSV / key=value / JSON exports and terse questions; legalese and multi-notice policies | 63.9 | 64.4 | +0.6 (-1.3 to 2.5) |
+| r3 | organiser-style packets; narrative prose with several students per record | 63.8 | 65.7 | +1.8 (0.3 to 3.7) |
+| r4 | organiser-style packets; noisy 30-record packets | 80.4 | 81.5 | +1.1 (-0.6 to 2.8) |
+<!--/stress-->
+
+These first-contact scores are well below the final-set 95: on wording far from the problem statement's style, a pattern reader still misses roughly one decision in three. Organiser-style packets score higher (r3-a 79, r4-a 88) than prose and export formats (r3-b 52, r4-b 76).
+
 Reproduce:
 
 ```bash
@@ -98,7 +113,7 @@ All students, colleges, companies and records in the demo and in the test packet
 
 ## Limits
 
-- It reads English rule language with patterns, not a language model. A policy sentence that looks like an academic rule but yields no check is shown as "Rule not read" and the answer becomes `insufficient_info`. A rule it reads the wrong way can still give a wrong answer: on the first untouched final sets (O and P) that happened in about a quarter of the decisions; on the second (Y and Z), after widening, in 8%.
+- It reads English rule language with patterns, not a language model; see the stress test above for how far that carries on unfamiliar formats. A policy sentence that looks like an academic rule but yields no check is shown as "Rule not read" and the answer becomes `insufficient_info`. A rule it reads the wrong way can still give a wrong answer: on the first untouched final sets (O and P) that happened in about a quarter of the decisions; on the second (Y and Z), after widening, in 8%.
 - The brief does not define the evidence set for `insufficient_info`; we cite the policy, what is proven, and the record(s) that leave the gap open.
 - Branch-specific thresholds inside one rule ("CSE 7.0, others 6.5") are read only in their common forms.
 
@@ -106,4 +121,4 @@ All students, colleges, companies and records in the demo and in the test packet
 
 Nothing. The repository starts after kickoff (see the commit history).
 
-Built by Touko Ursin with AI agents (Claude). The full prompt and steering log is in [PROMPTS.md](PROMPTS.md).
+Built by AI agents (Claude) run by Touko Ursin. The full prompt and steering log is in [PROMPTS.md](PROMPTS.md).
