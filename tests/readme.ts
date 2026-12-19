@@ -2,14 +2,15 @@
 import { readFileSync, writeFileSync } from "fs";
 const n = JSON.parse(readFileSync("numbers.json", "utf8"));
 const row = (name: string, s: any) => s ? "| " + name + " | " + s.cases + " | " + s.mean_score + " | " + s.decision_accuracy_pct + "% | " + s.invalid + " |" : "";
-const b = n.baselines.heldout ?? n.baselines.dev;
+const b = n.baselines.final ?? n.baselines.heldout ?? n.baselines.dev;
 const lines = [
   "| Set | Packets | Mean case score (of 100) | Decisions correct | Invalid responses |",
   "|---|---|---|---|---|",
-  row("Held-out (never opened while building)", n.sets.heldout),
+  row("Final (written last, run once on reader " + (n.final_measured_on ?? "") + ")", n.sets.final),
+  row("Held-out (never opened; totals read while choosing fixes)", n.sets.heldout),
   row("Used while building", n.sets.dev),
   "",
-  "Cheaper alternatives on the " + (n.baselines.heldout ? "held-out" : "dev") + " set (engine minus alternative, bootstrap 95% interval):",
+  "Cheaper alternatives on the " + (n.baselines.final ? "final" : n.baselines.heldout ? "held-out" : "dev") + " set (engine minus alternative, bootstrap 95% interval):",
   "",
   "| Alternative | Mean case score | Engine minus it (95% CI) |",
   "|---|---|---|",

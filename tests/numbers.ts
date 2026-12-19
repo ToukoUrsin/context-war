@@ -12,6 +12,8 @@ import { readdirSync } from "fs";
 const files = (d: string) => (existsSync(d) ? readdirSync(d).filter((f) => f.endsWith(".jsonl")).sort().map((f) => d + "/" + f) : []);
 const dev = files("tests/cases").flatMap(load);
 const held = files("tests/heldout").flatMap(load);
+// final held-out sets are measured once (FINAL=1) and the result is frozen in final.json
+const finalSets = process.env.FINAL === "1" ? files("tests/final").flatMap(load) : [];
 
 const POLICYISH = /polic|criteria|eligib|cut-?off|minimum/i;
 const baselines: Record<string, (c: any) => any> = {
@@ -38,20 +40,23 @@ function boot(a: number[], b: number[], iters = 5000) {
 
 const engine = (c: any) => answer({ case_id: c.case_id, question: c.question, documents: c.documents });
 const out: any = { engine_commit: process.env.ENGINE_COMMIT || "unknown", commit: process.env.GIT_COMMIT || (() => { try { return execSync("git rev-parse --short HEAD").toString().trim(); } catch { return "unknown"; } })(), measured_at: new Date().toISOString(), repo: "https://github.com/ToukoUrsin/context-war", sets: {}, baselines: {} };
-for (const [name, cases] of [["dev", dev], ["heldout", held]] as const) {
+for (const [name, cases] of [["dev", dev], ["heldout", held], ["final", finalSets]] as const) {
   if (!cases.length) continue;
   const e = measure(cases, engine);
   out.sets[name] = { ...e, per_case: undefined };
   out.baselines[name] = {};
   for (const [bn, fn] of Object.entries(baselines)) { const b = measure(cases, fn); out.baselines[name][bn] = { ...b, per_case: undefined, engine_minus_baseline_ci95: boot(e.per_case, b.per_case) }; }
 }
-const h = out.sets.heldout ?? out.sets.dev;
-const hb = (out.baselines.heldout ?? out.baselines.dev).no_authority_rules;
+if (out.sets.final) writeFileSync("final.json", JSON.stringify({ measured_at: out.measured_at, commit: out.commit, engine_commit: out.engine_commit, final: out.sets.final, baselines: out.baselines.final }, null, 1) + "\n");
+let frozen: any = null; try { frozen = JSON.parse(readFileSync("final.json", "utf8")); } catch {}
+if (frozen) { out.sets.final = frozen.final; out.baselines.final = frozen.baselines; out.final_measured_on = frozen.engine_commit; }
+const h = out.sets.final ?? out.sets.heldout ?? out.sets.dev;
+const hb = (out.baselines.final ?? out.baselines.heldout ?? out.baselines.dev).no_authority_rules;
 out.headline = [
-  { label: "mean case score out of 100 on " + h.cases + (out.sets.heldout ? " held-out test packets (not opened while building)" : " test packets used while building"), value: String(h.mean_score) },
+  { label: "mean case score out of 100 on " + h.cases + (out.sets.final ? " final test packets, run once" : out.sets.heldout ? " held-out test packets (not opened while building)" : " test packets used while building"), value: String(h.mean_score) },
   { label: "decisions correct on the same packets", value: h.decision_accuracy_pct + "%" },
   { label: "same parser without the authority rules (drafts, corrections, messages treated alike)", value: String(hb.mean_score) },
 ];
-out.note = "Test packets were written and labelled by separate AI agents from the problem statement alone. They are ours, not the organiser's: the organiser's qualifying cases are hidden. Packets used while building: " + (out.sets.dev?.cases ?? 0) + ", mean " + (out.sets.dev?.mean_score ?? "-") + "." + (out.sets.heldout ? " Held-out packets (never opened while building): " + out.sets.heldout.cases + ", mean " + out.sets.heldout.mean_score + "." : "") + " Commit " + out.commit + ".";
+out.note = "Test packets were written and labelled by separate AI agents from the problem statement alone. They are ours, not the organiser's: the organiser's qualifying cases are hidden. Packets used while building: " + (out.sets.dev?.cases ?? 0) + ", mean " + (out.sets.dev?.mean_score ?? "-") + "." + (out.sets.heldout ? " Held-out packets (never opened while building): " + out.sets.heldout.cases + ", mean " + out.sets.heldout.mean_score + "." : "") + (out.sets.final ? " Final packets (written last, run once on reader " + out.final_measured_on + "): " + out.sets.final.cases + ", mean " + out.sets.final.mean_score + "." : "") + " Commit " + out.commit + ".";
 writeFileSync("numbers.json", JSON.stringify(out, null, 1) + "\n");
 console.log(JSON.stringify(out, null, 1));
