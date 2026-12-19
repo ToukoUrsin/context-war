@@ -1,14 +1,14 @@
 {
- "engine_commit": "d101348",
- "commit": "1e8d988",
- "measured_at": "2026-12-19T07:35:08.945Z",
+ "engine_commit": "744f8d8",
+ "commit": "d18270e",
+ "measured_at": "2026-12-19T07:52:55.568Z",
  "repo": "https://github.com/ToukoUrsin/context-war",
  "sets": {
   "dev": {
-   "cases": 1451,
-   "mean_score": 90.1,
-   "decision_accuracy_pct": 85,
-   "mean_evidence_points": 56.1,
+   "cases": 1571,
+   "mean_score": 89.3,
+   "decision_accuracy_pct": 83.8,
+   "mean_evidence_points": 55.8,
    "invalid": 0
   },
   "heldout": {
@@ -29,36 +29,36 @@
  "baselines": {
   "dev": {
    "always_insufficient": {
-    "cases": 1451,
-    "mean_score": 26.7,
-    "decision_accuracy_pct": 30.9,
-    "mean_evidence_points": 14.4,
+    "cases": 1571,
+    "mean_score": 26.5,
+    "decision_accuracy_pct": 31.1,
+    "mean_evidence_points": 14,
     "invalid": 0,
     "engine_minus_baseline_ci95": [
-     62.8,
-     64.7
+     61.3,
+     63.6
     ]
    },
    "keyword_grab": {
-    "cases": 1451,
-    "mean_score": 43.4,
+    "cases": 1571,
+    "mean_score": 43.2,
     "decision_accuracy_pct": 33.8,
-    "mean_evidence_points": 29.9,
+    "mean_evidence_points": 29.7,
     "invalid": 7,
     "engine_minus_baseline_ci95": [
-     45.5,
-     48.1
+     43.9,
+     47.4
     ]
    },
    "no_authority_rules": {
-    "cases": 1451,
-    "mean_score": 78.4,
-    "decision_accuracy_pct": 67.3,
+    "cases": 1571,
+    "mean_score": 78.1,
+    "decision_accuracy_pct": 66.7,
     "mean_evidence_points": 51.5,
     "invalid": 0,
     "engine_minus_baseline_ci95": [
-     11.2,
-     12.4
+     10.2,
+     12.2
     ]
    }
   },
@@ -148,5 +148,5 @@
    "value": "76.9"
   }
  ],
- "note": "Test packets were written and labelled by separate AI agents from the problem statement alone. They are ours, not the organiser's: the organiser's qualifying cases are hidden. Packets used while building: 1451, mean 90.1. Held-out packets (never opened; their totals were used to choose fixes): 60, mean 98.8. Final packets (written last, run once on reader 4c0faf2): 60, mean 95. Commit 1e8d988."
+ "note": "Test packets were written and labelled by separate AI agents from the problem statement alone. They are ours, not the organiser's: the organiser's qualifying cases are hidden. Packets used while building: 1571, mean 89.3. Held-out packets (never opened; their totals were used to choose fixes): 60, mean 98.8. Final packets (written last, run once on reader 4c0faf2): 60, mean 95. Commit d18270e."
 }
